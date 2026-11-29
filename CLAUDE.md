@@ -58,6 +58,15 @@ dotnet build SteamGifCropper.Tests/SteamGifCropper.Tests.csproj
 **Test Framework:** xUnit v3 on Microsoft.Testing.Platform
 **Test Project:** `SteamGifCropper.Tests/` uses file linking (`<Compile Include="..\src\Core\*.cs">`) to include classes under test
 
+### Python Environment
+This repo contains no Python code; building, testing and publishing need only the .NET SDK. For any
+ad-hoc helper script:
+- There is no global Python on the dev machine — all Python is managed by `uv` (default: Python 3.12).
+  Never call `python`, `python3` or `pip` directly.
+- Run scripts with `uv run python <script.py>`; add temporary dependencies with
+  `uv run --with <pkg> python <script.py>` (e.g. `--with pillow --with numpy`).
+- If the project ever gains persistent Python dependencies, manage them with `uv add <package>` / `uv sync`.
+
 ## Architecture Overview
 
 ### Entry Point and Initialization (`src/Program.cs`)
