@@ -22,6 +22,22 @@ public class WindowsThemeManagerTests
         Assert.Equal(expected, result);
     }
 
+    private class FakeRegistry : IRegistryProvider
+    {
+        private readonly System.Func<string, string, object?> _read;
+        public FakeRegistry(System.Func<string, string, object?> read) => _read = read;
+        public object? GetValue(string subKey, string valueName) => _read(subKey, valueName);
+    }
+
+    [Fact]
+    public void IsDarkModeEnabled_ReadsTheAppSettingAndDefaultsToLight()
+    {
+        Assert.True(WindowsThemeManager.IsDarkModeEnabled(new FakeRegistry((key, name) =>
+            (key, name) == (@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme") ? 0 : 1)));
+        Assert.False(WindowsThemeManager.IsDarkModeEnabled(new FakeRegistry((_, _) => null)));
+        Assert.False(WindowsThemeManager.IsDarkModeEnabled(new FakeRegistry((_, _) => throw new System.Security.SecurityException())));
+    }
+
     [Fact]
     public void SwitchingTheme_KeepsTextReadable()
     {

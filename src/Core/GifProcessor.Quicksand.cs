@@ -35,7 +35,7 @@ namespace GifProcessorApp
             await RunQuicksand(mainForm, BuildQuicksandSettings(dialog, true));
         }
 
-        private static QuicksandSettings BuildQuicksandSettings(QuicksandDialog dialog, bool isGif)
+        internal static QuicksandSettings BuildQuicksandSettings(QuicksandDialog dialog, bool isGif)
         {
             return new QuicksandSettings
             {

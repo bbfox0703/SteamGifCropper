@@ -36,7 +36,7 @@ namespace GifProcessorApp
             await RunSlotMachine(mainForm, BuildSettings(dialog, true));
         }
 
-        private static SlotMachineSettings BuildSettings(SlotMachineDialog dialog, bool isGif)
+        internal static SlotMachineSettings BuildSettings(SlotMachineDialog dialog, bool isGif)
         {
             return new SlotMachineSettings
             {
