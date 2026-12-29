@@ -77,7 +77,7 @@ namespace GifProcessorApp
         public static void ApplyGridLayer(IMagickImage<byte> frame, IMagickImage<byte> gridLayer, int x, GridLineStyle style)
         {
             // Without an alpha channel DstOut would paint the lines black instead of punching holes.
-            if (style == GridLineStyle.Transparent) frame.Alpha(AlphaOption.Set);
+            if (style == GridLineStyle.Transparent) frame.Alpha(AlphaAction.Set);
             frame.Composite(gridLayer, x, 0,
                 style == GridLineStyle.Transparent ? CompositeOperator.DstOut : CompositeOperator.Over);
         }

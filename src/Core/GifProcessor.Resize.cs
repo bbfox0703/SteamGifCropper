@@ -60,7 +60,7 @@ namespace GifProcessorApp
                            .WithCustomArgument("-loop 0");
                     ApplyThreadLimit(options);
                 })
-                .NotifyOnProgress(p => SetProgressBar(mainForm?.pBarTaskStatus, (int)p, 100), duration), linked.Token), cancellation);
+                .NotifyOnPercentageProgress(p => SetProgressBar(mainForm?.pBarTaskStatus, (int)p, 100), duration), linked.Token), cancellation);
         }
 
         // A palette built from the clip itself; FFmpeg's default one degrades the colours badly.

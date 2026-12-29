@@ -12,7 +12,7 @@ public class EffectAlphaTests
     private static MagickImage Solid(MagickColor color)
     {
         var image = new MagickImage(color, W, H);
-        image.Alpha(AlphaOption.Set); // as the engine's loader does
+        image.Alpha(AlphaAction.Set); // as the engine's loader does
         return image;
     }
 

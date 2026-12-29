@@ -6,6 +6,7 @@ using SteamGifCropper.Properties;
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -86,9 +87,9 @@ namespace GifProcessorApp
                 // Capture detailed FFmpeg output if available
                 string ffmpegOutput = null;
                 string logFilePath = null;
-                if (ex is FFMpegException ffmpegException && !string.IsNullOrWhiteSpace(ffmpegException.FFMpegErrorOutput))
+                if (ex is FFMpegProcessException { Result.StandardError.Count: > 0 } ffmpegException)
                 {
-                    ffmpegOutput = ffmpegException.FFMpegErrorOutput;
+                    ffmpegOutput = string.Join(Environment.NewLine, ffmpegException.Result.StandardError);
                     try
                     {
                         string logDirectory = Path.GetDirectoryName(outputPath);
@@ -161,7 +162,7 @@ namespace GifProcessorApp
                 var processor = BuildMp4ToGifArguments(inputPath, outputPath, startTime, duration, targetFramerate, seekInput);
                 if (total > TimeSpan.Zero)
                 {
-                    processor = processor.NotifyOnProgress(p => onProgress((int)p), total);
+                    processor = processor.NotifyOnPercentageProgress(p => onProgress((int)p), total);
                 }
                 await RunFfmpeg(processor, CreateFfmpegCancellationToken());
             }
@@ -170,9 +171,8 @@ namespace GifProcessorApp
             {
                 await Run(seekInput: false);
             }
-            catch (FFMpegException ex) when (ex.FFMpegErrorOutput?.Contains("partial file") == true ||
-                                           ex.FFMpegErrorOutput?.Contains("Invalid argument") == true ||
-                                           ex.FFMpegErrorOutput?.Contains("Error during demuxing") == true)
+            catch (FFMpegProcessException ex) when (ex.Result.StandardError.Any(line =>
+                line.Contains("partial file") || line.Contains("Invalid argument") || line.Contains("Error during demuxing")))
             {
                 // Some files only decode reliably when FFmpeg seeks in the input instead of the output.
                 await Run(seekInput: true);
@@ -186,22 +186,19 @@ namespace GifProcessorApp
         internal static FFMpegArgumentProcessor BuildMp4ToGifArguments(string inputPath, string outputPath,
             TimeSpan startTime, TimeSpan duration, int targetFramerate, bool seekInput)
         {
-            void SelectSegment(FFMpegArgumentOptions options)
-            {
-                if (startTime > TimeSpan.Zero) options.Seek(startTime);
-                if (duration > MinSegment) options.WithDuration(duration);
-            }
+            TimeSpan? start = startTime > TimeSpan.Zero ? startTime : null; // null: no argument
+            TimeSpan? length = duration > MinSegment ? duration : null;
 
             return FFMpegArguments
                 .FromFileInput(inputPath, true, options =>
                 {
-                    if (seekInput) SelectSegment(options);
+                    if (seekInput) options.WithStartTime(start).WithDuration(length);
                 })
                 .OutputToFile(outputPath, true, options =>
                 {
                     options.ForceFormat("gif");
-                    if (!seekInput) SelectSegment(options);
-                    options.WithFramerate(targetFramerate)
+                    if (!seekInput) options.WithStartTime(start).WithDuration(length);
+                    options.WithFrameRate(targetFramerate)
                            .WithCustomArgument("-pix_fmt rgb8")
                            .WithCustomArgument("-an");
                     if (seekInput) options.WithCustomArgument("-avoid_negative_ts make_zero"); // Handle timing issues
@@ -381,12 +378,12 @@ namespace GifProcessorApp
                 {
                     options.ForceFormat("gif")
                            .WithCustomArgument($"-filter_complex \"{ReverseFilter(targetFramerate)}\"")
-                           .WithFramerate(targetFramerate);
+                           .WithFrameRate(targetFramerate);
                     ApplyThreadLimit(options);
                 });
             if (totalDuration > TimeSpan.Zero)
             {
-                processor = processor.NotifyOnProgress(
+                processor = processor.NotifyOnPercentageProgress(
                     p => SetProgressBar(mainForm.pBarTaskStatus, (int)p, 100), totalDuration);
             }
             await RunFfmpeg(processor, CreateFfmpegCancellationToken());

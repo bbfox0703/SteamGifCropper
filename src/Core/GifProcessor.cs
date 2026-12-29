@@ -118,11 +118,11 @@ namespace GifProcessorApp
             await run;
         }
 
-        private static void ApplyThreadLimit(FFMpegArgumentOptions options)
+        private static void ApplyThreadLimit(FFMpegOutputOptions options)
         {
             if (FfmpegThreads > 0)
             {
-                options.WithCustomArgument($"-threads {FfmpegThreads}");
+                options.WithThreads(FfmpegThreads);
             }
         }
 
@@ -286,7 +286,7 @@ namespace GifProcessorApp
             foreach (var frame in collection)
             {
                 if (frame.ColorSpace == ColorSpace.CMYK) frame.ColorSpace = ColorSpace.sRGB;
-                frame.Alpha(AlphaOption.Set);
+                frame.Alpha(AlphaAction.Set);
             }
 
             coalesce();

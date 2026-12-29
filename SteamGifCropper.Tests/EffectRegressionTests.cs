@@ -235,7 +235,7 @@ public class EffectRegressionTests
             var exif = new ExifProfile();
             exif.SetValue(ExifTag.Orientation, (ushort)6);
             image.SetProfile(exif);
-            image.Orientation = OrientationType.RightTop;
+            image.Orientation = ImageMagick.Orientation.RightTop;
             image.Write(photo);
         }
         using var preview = RippleDialog.RenderCanvasFrame0(photo, keepSize: true, out int width, out int height);

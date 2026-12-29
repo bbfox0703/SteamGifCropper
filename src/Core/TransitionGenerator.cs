@@ -169,7 +169,7 @@ namespace GifProcessorApp
         private static MagickImage Blend(MagickImage from, MagickImage to, double amount)
         {
             var frame = (MagickImage)from.Clone();
-            frame.Alpha(AlphaOption.Set);
+            frame.Alpha(AlphaAction.Set);
             frame.Composite(to, CompositeOperator.Blend, (amount * 100.0).ToString(CultureInfo.InvariantCulture));
             return frame;
         }

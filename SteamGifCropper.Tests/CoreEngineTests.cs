@@ -41,7 +41,7 @@ public class CoreEngineTests
         var grid = new GridMosaicSettings { ColumnsPerSlot = 2, Rows = 1, LineWidth = 2, Style = GridLineStyle.Transparent };
         using var layer = GridMosaicRenderer.BuildGridLayer(20, 10, 10, grid);
         using var frame = new MagickImage(MagickColors.Red, 40, 10);
-        frame.Alpha(AlphaOption.Off);
+        frame.Alpha(AlphaAction.Off);
 
         GridMosaicRenderer.ApplyGridLayer(frame, layer, 20, grid.Style);
 
@@ -67,7 +67,7 @@ public class CoreEngineTests
     {
         using var dir = new TempDir();
         string input = dir.File("photo.jpg");
-        using (var photo = new MagickImage(MagickColors.Red, 80, 40) { Orientation = OrientationType.RightTop })
+        using (var photo = new MagickImage(MagickColors.Red, 80, 40) { Orientation = ImageMagick.Orientation.RightTop })
         {
             var exif = new ExifProfile();
             exif.SetValue(ExifTag.Orientation, (ushort)6); // stored landscape, shown portrait
