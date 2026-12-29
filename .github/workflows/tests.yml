@@ -1,0 +1,35 @@
+name: Tests
+
+# 每次推送分支都在 Windows 上建置並跑完整測試;release.yml 發佈前也會呼叫它。
+on:
+  push:
+    branches:
+      - '**'
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # 沒有 FFmpeg 時,FFmpeg 相關測試會自動略過
+      - name: Install FFmpeg
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Build
+        run: dotnet build SteamGifCropper.Tests/SteamGifCropper.Tests.csproj
+
+      - name: Run tests
+        run: .\SteamGifCropper.Tests\bin\Debug\net10.0-windows10.0.17763.0\SteamGifCropper.Tests.exe -noLogo

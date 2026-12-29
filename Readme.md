@@ -79,7 +79,7 @@ SteamGifCropper 是一個設計為 **Steam 工作坊個人展示櫃**的小工�
 ## 系統需求
 
 - **操作系統**：Windows 10 1809（build 17763）或更高版本
-- **Runtime**：需安裝 .NET 10 Desktop Runtime (x64)；自行建置時需要 .NET 10 SDK。
+- **Runtime**：Release 的 zip 已內含 .NET 10 runtime，不需另外安裝；自行建置時需要 .NET 10 SDK。
 - **依賴函式庫**：Magick.NET（基於 ImageMagick）-- 已經內含於zip檔中
 - **FFMPEG**：使用FFMPEG功能的部份，系統要先裝好FFMPEG，並設定在OS系統環境變數 **PATH** 中，否則會無法呼叫。可以直接使用 Powershell 7 下指令：`winget install ffmpeg` 安裝。
 - **gifsicle.exe外部程式**：`gifsicle.exe` 現已隨程式內建（放在執行檔旁），無需另行安裝；若內建檔案遺失，會改用 OS 系統環境變數 **PATH** 中的版本作為備援。
@@ -277,7 +277,7 @@ SteamGifCropper is a small tool designed for the **Steam Workshop Personal Showc
 ## System Requirements
 
 - **Operating System**: Windows 10 1809 (build 17763) or higher
-- **Runtime**: .NET 10 Desktop Runtime (x64) must be installed; building from source needs the .NET 10 SDK.
+- **Runtime**: the release zip already contains the .NET 10 runtime; building from source needs the .NET 10 SDK.
 - **Dependencies**: Magick.NET (based on ImageMagick) -- already included in zip file
 - **FFMPEG**: For features using FFMPEG functionality, the system must have FFMPEG installed and set in the OS system environment variable **PATH**, otherwise it cannot be called. You can directly install using PowerShell 7 command: `winget install ffmpeg`.
 - **gifsicle.exe external program**: `gifsicle.exe` now ships bundled with the app (next to the executable), so no install is required. If the bundled copy is missing, the OS **PATH** copy is used as a fallback.
@@ -468,7 +468,7 @@ SteamGifCropper は **Steam ワークショップ個人ショーケース** 用�
 ## 動作環境
 
 - **オペレーティングシステム**: Windows 10 1809（ビルド 17763）以降
-- **ランタイム**: .NET 10 Desktop Runtime (x64) のインストールが必要です。ソースからビルドする場合は .NET 10 SDK が必要です。
+- **ランタイム**: リリースの zip に .NET 10 ランタイムが含まれているため、インストールは不要です。ソースからビルドする場合は .NET 10 SDK が必要です。
 - **依存ライブラリ**: Magick.NET（ImageMagick ベース）-- zip ファイルに既に含まれています
 - **FFMPEG**: FFMPEG 機能を使用する部分では、システムに FFMPEG がインストールされ、OS システム環境変数 **PATH** に設定されている必要があります。そうでないと呼び出すことができません。PowerShell 7 で直接コマンドを使用してインストールできます: `winget install ffmpeg`。
 - **gifsicle.exe 外部プログラム**: `gifsicle.exe` はアプリに同梱されるようになりました（実行ファイルの隣）。インストールは不要です。同梱ファイルが見つからない場合は、OS システム環境変数 **PATH** のコピーがフォールバックとして使用されます。

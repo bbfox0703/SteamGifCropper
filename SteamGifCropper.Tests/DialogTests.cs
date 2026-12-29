@@ -51,7 +51,7 @@ public class DialogTests
             if (c.Right > container.ClientSize.Width) yield return $"{id} leaves the container ({c.Right} > {container.ClientSize.Width})";
             foreach (var other in controls.Skip(i + 1).Where(o => o.Bounds.IntersectsWith(c.Bounds)))
             {
-                yield return $"{id} overlaps {other.Name} '{other.Text}'";
+                yield return $"{id} overlaps {other.Name} '{other.Text}' ({c.Bounds} / {other.Bounds}, {other.Font.Name} {other.Font.SizeInPoints}pt)";
             }
         }
         foreach (Control child in container.Controls)
@@ -94,6 +94,26 @@ public class DialogTests
                 Program.InitializeLocalization("en");
             }
             Assert.True(problems.Count == 0, string.Join("\n", problems));
+        });
+    }
+
+    [Theory]
+    [InlineData(9)]
+    [InlineData(12)]
+    public void FitLabels_KeepsACaptionAboveItsField(int fontSize)
+    {
+        RunSync(_ =>
+        {
+            using var form = new Form { ClientSize = new Size(300, 120), Font = new Font("Segoe UI", fontSize) };
+            var field = new ListBox { Location = new Point(14, 49), Size = new Size(180, 60) };
+            var caption = new Label { Text = "Files:", Location = new Point(14, 30), Size = new Size(100, 20) };
+            var button = new Button { Text = "Add", Location = new Point(200, 49), Size = new Size(90, 28) };
+            form.Controls.AddRange(new Control[] { field, caption, button });
+            DialogLayout.FitLabels(form);
+            Assert.Equal(14, caption.Left);
+            Assert.True(caption.Bottom <= field.Top, $"{caption.Bounds} / {field.Bounds}");
+            Assert.Equal(new Rectangle(14, 49, 180, field.Height), field.Bounds);
+            Assert.Equal(new Point(200, 49), button.Location);
         });
     }
 

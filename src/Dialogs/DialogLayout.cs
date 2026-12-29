@@ -59,6 +59,18 @@ namespace GifProcessorApp
                 }
             }
 
+            // A caption above its field that is taller than the gap goes up, not to the side.
+            foreach (Control caption in controls.Where(IsSingleLineCaption))
+            {
+                foreach (Control field in controls)
+                {
+                    if (!IsCaption(field) && field.Left == caption.Left && field.Top > caption.Top && field.Top < caption.Bottom)
+                    {
+                        caption.Top = field.Top - caption.Height;
+                    }
+                }
+            }
+
             var shared = controls.Except(exclusiveGroups.SelectMany(g => g)).ToList();
             var visibleTogether = exclusiveGroups.Length == 0
                 ? new List<List<Control>> { shared }
