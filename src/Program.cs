@@ -25,7 +25,7 @@ namespace GifProcessorApp
                 // Test and configure OpenCL GPU acceleration
                 TestAndConfigureOpenCL();
 
-                // Initialize localization based on OS language
+                // Initialize localization based on the user's display language
                 InitializeLocalization();
 
                 // .NET 8 modern high DPI support
@@ -91,8 +91,8 @@ namespace GifProcessorApp
         /// </summary>
         private static void ConfigureResourceLimits(string[] args)
         {
-            ulong memoryMb = GetAppSettingULong("ResourceLimits.MemoryMB", 1024UL);
-            ulong diskMb = GetAppSettingULong("ResourceLimits.DiskMB", 4096UL);
+            ulong memoryMb = GetAppSettingULong("ResourceLimits.MemoryMB", 4096UL);
+            ulong diskMb = GetAppSettingULong("ResourceLimits.DiskMB", 8192UL);
 
             if (args != null)
             {
@@ -190,6 +190,18 @@ namespace GifProcessorApp
             InitializeLocalization(null);
         }
 
+        // Closest language the app is translated to. Matching any ancestor covers every regional variant,
+        // e.g. zh-HK and zh-MO descend from zh-Hant.
+        internal static CultureInfo SupportedCulture(CultureInfo culture)
+        {
+            for (var c = culture; !string.IsNullOrEmpty(c.Name); c = c.Parent)
+            {
+                if (c.Name == "zh-Hant") return new CultureInfo("zh-TW");
+                if (c.Name == "ja") return new CultureInfo("ja");
+            }
+            return new CultureInfo("en");
+        }
+
         /// <summary>
         /// Initialize localization with specific culture or auto-detect
         /// </summary>
@@ -207,27 +219,8 @@ namespace GifProcessorApp
                 }
                 else
                 {
-                    // Get the OS UI culture
-                    var systemCulture = CultureInfo.InstalledUICulture;
-
-                    // Determine target culture based on OS language
-                    if (systemCulture.Name.StartsWith("zh-TW") || 
-                        systemCulture.Name.StartsWith("zh-Hant") ||
-                        systemCulture.Name == "zh-CHT")
-                    {
-                        // Traditional Chinese
-                        targetCulture = new CultureInfo("zh-TW");
-                    }
-                    else if (systemCulture.Name.StartsWith("ja"))
-                    {
-                        // Japanese
-                        targetCulture = new CultureInfo("ja");
-                    }
-                    else
-                    {
-                        // Default to English for all other languages
-                        targetCulture = new CultureInfo("en");
-                    }
+                    // The user's display language (which may differ from the language Windows was installed in).
+                    targetCulture = SupportedCulture(CultureInfo.CurrentUICulture);
                 }
 
                 // Set both current culture and UI culture

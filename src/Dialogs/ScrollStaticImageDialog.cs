@@ -41,12 +41,13 @@ namespace GifProcessorApp
         {
             SupportGifInput = supportGifInput;
             InitializeComponent();
-            chkFullCycle.CheckedChanged += ChkFullCycle_CheckedChanged;
-            chkAutoDuration.CheckedChanged += ChkAutoDuration_CheckedChanged;
-            numDuration.ValueChanged += NumDuration_ValueChanged;
-            ChkFullCycle_CheckedChanged(null, EventArgs.Empty);
-            chkAutoDuration.Visible = false; // Initially hidden until GIF is selected
+            chkFullCycle.CheckedChanged += (s, e) => UpdateInputs();
+            chkAutoDuration.CheckedChanged += (s, e) => UpdateInputs();
+            numDuration.ValueChanged += (s, e) => UpdateInputs();
+            txtInputPath.TextChanged += (s, e) => UpdateInputs();
+            UpdateInputs();
             UpdateUIText();
+            DialogLayout.FitLabels(this);
             ApplyTheme();
         }
 
@@ -201,7 +202,6 @@ namespace GifProcessorApp
             if (ofd.ShowDialog() == DialogResult.OK)
             {
                 txtInputPath.Text = ofd.FileName;
-                ChkAutoDuration_CheckedChanged(sender, e); // Update AutoDuration visibility
             }
         }
 
@@ -215,62 +215,46 @@ namespace GifProcessorApp
             };
             if (sfd.ShowDialog() == DialogResult.OK)
             {
-                txtOutputPath.Text = sfd.FileName;
+                DialogHelpers.SetConfirmedOutput(txtOutputPath, sfd.FileName);
             }
         }
 
-        private void ChkFullCycle_CheckedChanged(object? sender, EventArgs e)
+        // A full cycle can be given a duration; otherwise the step (and, without a full cycle, the number of
+        // moves) sets the length. Shows only the inputs that count.
+        private void UpdateInputs()
         {
+            bool gifInput = SupportGifInput &&
+                string.Equals(Path.GetExtension(txtInputPath.Text), ".gif", StringComparison.OrdinalIgnoreCase);
+            chkAutoDuration.Visible = gifInput;
+            if (!gifInput) chkAutoDuration.Checked = false; // must not stay in force while hidden
+
             numDuration.Enabled = chkFullCycle.Checked && !chkAutoDuration.Checked;
-            NumDuration_ValueChanged(sender, e);
-            UpdateMoveCountVisibility();
-        }
-
-        private void ChkAutoDuration_CheckedChanged(object? sender, EventArgs e)
-        {
-            numDuration.Enabled = chkFullCycle.Checked && !chkAutoDuration.Checked;
-            NumDuration_ValueChanged(sender, e);
-
-            // Show/hide AutoDuration checkbox only for GIF input
-            chkAutoDuration.Visible = SupportGifInput && !string.IsNullOrEmpty(txtInputPath.Text) &&
-                                     Path.GetExtension(txtInputPath.Text).ToLowerInvariant() == ".gif";
-        }
-
-        private void NumDuration_ValueChanged(object? sender, EventArgs e)
-        {
             bool useDuration = numDuration.Enabled && numDuration.Value > 0;
-            numStep.Visible = !useDuration;
-            numStep.Enabled = !useDuration;
-            lblStep.Visible = !useDuration;
-            UpdateMoveCountVisibility();
-        }
+            numStep.Visible = numStep.Enabled = lblStep.Visible = !useDuration;
 
-        private void UpdateMoveCountVisibility()
-        {
-            bool showMoveCount = !chkFullCycle.Checked && numDuration.Value == 0;
-            numMoveCount.Visible = showMoveCount;
-            numMoveCount.Enabled = showMoveCount;
-            lblMoveCount.Visible = showMoveCount;
+            bool useMoveCount = !chkFullCycle.Checked;
+            numMoveCount.Visible = numMoveCount.Enabled = lblMoveCount.Visible = useMoveCount;
         }
 
         private void BtnOK_Click(object? sender, EventArgs e)
         {
             if (string.IsNullOrWhiteSpace(txtInputPath.Text) || !File.Exists(txtInputPath.Text))
             {
-                MessageBox.Show(this, Resources.ScrollDialog_InputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.ScrollDialog_InputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (string.IsNullOrWhiteSpace(txtOutputPath.Text))
             {
-                MessageBox.Show(this, Resources.ScrollDialog_OutputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.ScrollDialog_OutputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            if (!DialogHelpers.ConfirmOutput(this, txtOutputPath, txtInputPath.Text)) return;
             InputFilePath = txtInputPath.Text;
             OutputFilePath = txtOutputPath.Text;
             Direction = (ScrollDirection)cmbDirection.SelectedIndex;
-            StepPixels = numStep.Visible ? (int)numStep.Value : 0;
+            StepPixels = numStep.Enabled ? (int)numStep.Value : 0;
             DurationSeconds = numDuration.Enabled ? (int)numDuration.Value : 0;
-            MoveCount = numMoveCount.Visible ? (int)numMoveCount.Value : 0;
+            MoveCount = numMoveCount.Enabled ? (int)numMoveCount.Value : 0;
             FullCycle = chkFullCycle.Checked;
             AutoDuration = chkAutoDuration.Checked;
             DialogResult = DialogResult.OK;
@@ -382,6 +366,7 @@ namespace GifProcessorApp
             // numStep
             // 
             numStep.Location = new System.Drawing.Point(140, 165);
+            numStep.Maximum = new decimal(new int[] { 2000, 0, 0, 0 });
             numStep.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numStep.Name = "numStep";
             numStep.Size = new System.Drawing.Size(60, 23);
@@ -400,6 +385,7 @@ namespace GifProcessorApp
             // numMoveCount
             // 
             numMoveCount.Location = new System.Drawing.Point(280, 165);
+            numMoveCount.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
             numMoveCount.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numMoveCount.Name = "numMoveCount";
             numMoveCount.Size = new System.Drawing.Size(60, 23);

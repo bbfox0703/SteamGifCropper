@@ -3,11 +3,8 @@ using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Resources;
 using System.Windows.Forms;
-using ImageMagick;
-using SteamGifCropper;
 using SteamGifCropper.Properties;
 
 namespace GifProcessorApp
@@ -74,6 +71,7 @@ namespace GifProcessorApp
             if (!DesignMode)
             {
                 UpdateUIText();
+                DialogLayout.FitLabels(this);
                 SetupEventHandlers();
                 WindowsThemeManager.ApplyThemeToControl(this, WindowsThemeManager.IsDarkModeEnabled());
             }
@@ -103,7 +101,8 @@ namespace GifProcessorApp
         private void ChkEnableMovement_CheckedChanged(object? sender, EventArgs e)
         {
             grpMovement.Enabled = chkEnableMovement.Checked;
-            grpStaticOverlay.Enabled = !chkEnableMovement.Checked;
+            // A moving overlay follows the base GIF's own timing. (Its start position still applies.)
+            chkResampleBase.Enabled = !chkEnableMovement.Checked;
         }
 
         private void ChkInfiniteMovement_CheckedChanged(object? sender, EventArgs e)
@@ -114,23 +113,25 @@ namespace GifProcessorApp
         private void BtnOK_Click(object? sender, EventArgs e)
         {
             // Validate inputs
-            if (string.IsNullOrWhiteSpace(txtBaseGif.Text))
+            if (!File.Exists(txtBaseGif.Text))
             {
-                MessageBox.Show(GetDialogString("OverlayDialog_SelectBaseGif", "Please select a base GIF file."), Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, GetDialogString("OverlayDialog_SelectBaseGif", "Please select a base GIF file."), Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(txtOverlayGif.Text))
+            if (!File.Exists(txtOverlayGif.Text))
             {
-                MessageBox.Show(GetDialogString("OverlayDialog_SelectOverlayGif", "Please select an overlay GIF file."), Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, GetDialogString("OverlayDialog_SelectOverlayGif", "Please select an overlay GIF file."), Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(txtOutputGif.Text))
             {
-                MessageBox.Show(GetDialogString("OverlayDialog_SelectOutputGif", "Please specify an output GIF file."), Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, GetDialogString("OverlayDialog_SelectOutputGif", "Please specify an output GIF file."), Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
+            if (!DialogHelpers.ConfirmOutput(this, txtOutputGif, txtBaseGif.Text, txtOverlayGif.Text)) return;
 
             // Capture movement settings
             if (chkEnableMovement.Checked)
@@ -211,32 +212,41 @@ namespace GifProcessorApp
             };
             if (dialog.ShowDialog() == DialogResult.OK)
             {
-                txtBaseGif.Text = dialog.FileName;
-                try
-                {
-                    ImageInputValidator.ValidateGif(dialog.FileName);
-                    using var collection = new MagickImageCollection(dialog.FileName);
-                    int width = (int)collection[0].Width;
-                    int height = (int)collection[0].Height;
+                SelectBaseGif(dialog.FileName);
+            }
+        }
 
-                    // Update static overlay position limits
-                    numStaticX.Maximum = width > 0 ? width - 1 : 0;
-                    numStaticY.Maximum = height > 0 ? height - 1 : 0;
+        internal void SelectBaseGif(string path)
+        {
+            txtBaseGif.Text = path;
+            GifInfo? info = ShowGifInfo(path, lblBaseInfo);
+            if (info != null)
+            {
+                // The overlay has to start somewhere on the canvas.
+                numStaticX.Maximum = info.Size.Width - 1;
+                numStaticY.Maximum = info.Size.Height - 1;
+            }
+        }
 
-                    double avgDelay = collection.Average(img => (double)img.AnimationDelay);
-                    double fps = avgDelay > 0 ? 100.0 / avgDelay : 0;
-                    lblBaseInfo.Text = string.Format(
-                        CultureInfo.CurrentCulture,
-                        GetDialogString("GifInfoFormat", "{0}×{1}, {2} fps, {3} frames"),
-                        width,
-                        height,
-                        fps.ToString("0.##", CultureInfo.CurrentCulture),
-                        collection.Count);
-                }
-                catch
-                {
-                    // Ignore errors determining dimensions
-                }
+        private static GifInfo? ShowGifInfo(string path, Label target)
+        {
+            try
+            {
+                var info = GifInfo.Read(path);
+                target.Text = string.Format(
+                    CultureInfo.CurrentCulture,
+                    GetDialogString("GifInfoFormat", "{0}×{1}, {2} fps, {3} frames"),
+                    info.Size.Width,
+                    info.Size.Height,
+                    info.Fps.ToString("0.##", CultureInfo.CurrentCulture),
+                    info.Frames);
+                return info;
+            }
+            catch
+            {
+                // Informative only: the engine reports unreadable files.
+                target.Text = string.Empty;
+                return null;
             }
         }
 
@@ -250,27 +260,7 @@ namespace GifProcessorApp
             if (dialog.ShowDialog() == DialogResult.OK)
             {
                 txtOverlayGif.Text = dialog.FileName;
-                try
-                {
-                    ImageInputValidator.ValidateGif(dialog.FileName);
-                    using var collection = new MagickImageCollection(dialog.FileName);
-                    int width = (int)collection[0].Width;
-                    int height = (int)collection[0].Height;
-
-                    double avgDelay = collection.Average(img => (double)img.AnimationDelay);
-                    double fps = avgDelay > 0 ? 100.0 / avgDelay : 0;
-                    lblOverlayInfo.Text = string.Format(
-                        CultureInfo.CurrentCulture,
-                        GetDialogString("GifInfoFormat", "{0}×{1}, {2} fps, {3} frames"),
-                        width,
-                        height,
-                        fps.ToString("0.##", CultureInfo.CurrentCulture),
-                        collection.Count);
-                }
-                catch
-                {
-                    // Ignore errors determining dimensions
-                }
+                ShowGifInfo(dialog.FileName, lblOverlayInfo);
             }
         }
 
@@ -291,7 +281,7 @@ namespace GifProcessorApp
 
             if (dialog.ShowDialog() == DialogResult.OK)
             {
-                txtOutputGif.Text = dialog.FileName;
+                DialogHelpers.SetConfirmedOutput(txtOutputGif, dialog.FileName);
             }
         }
 
@@ -529,6 +519,7 @@ namespace GifProcessorApp
 
             // numStepPixels
             numStepPixels.Location = new System.Drawing.Point(315, 22);
+            numStepPixels.Maximum = new decimal(new int[] { 2000, 0, 0, 0 });
             numStepPixels.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numStepPixels.Name = "numStepPixels";
             numStepPixels.Size = new System.Drawing.Size(80, 23);
@@ -545,6 +536,7 @@ namespace GifProcessorApp
 
             // numMoveCount
             numMoveCount.Location = new System.Drawing.Point(95, 52);
+            numMoveCount.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
             numMoveCount.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numMoveCount.Name = "numMoveCount";
             numMoveCount.Size = new System.Drawing.Size(120, 23);
@@ -561,7 +553,6 @@ namespace GifProcessorApp
             chkInfiniteMovement.UseVisualStyleBackColor = true;
 
             // btnOK
-            btnOK.DialogResult = DialogResult.OK;
             btnOK.Location = new System.Drawing.Point(281, 395);
             btnOK.Name = "btnOK";
             btnOK.Size = new System.Drawing.Size(75, 26);

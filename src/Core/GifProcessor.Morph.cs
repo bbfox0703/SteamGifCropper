@@ -2,6 +2,8 @@ using ImageMagick;
 using SteamGifCropper;
 using SteamGifCropper.Properties;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -25,7 +27,7 @@ namespace GifProcessorApp
             await RunMorph(mainForm, dialog.BuildSettings());
         }
 
-        private static async Task RunMorph(GifToolMainForm mainForm, MorphSettings settings)
+        internal static async Task RunMorph(GifToolMainForm mainForm, MorphSettings settings)
         {
             mainForm.Enabled = false;
             SetProgressRange(mainForm, 0, 100);
@@ -38,7 +40,6 @@ namespace GifProcessorApp
                 await Task.Run(() =>
                 {
                     using var aSrc = LoadCoalesceWithProgress(mainForm, settings.InputAPath);
-                    using var bSrc = LoadCoalesceWithProgress(mainForm, settings.InputBPath);
 
                     // Target canvas: A's size, or fit A to 766px wide when its width isn't a supported one.
                     uint aw = aSrc[0].Width;
@@ -52,34 +53,20 @@ namespace GifProcessorApp
                     int targetW = (int)aw;
                     int targetH = (int)ah;
 
-                    // Fit B onto the same canvas (preserve aspect, centre) so the morph blends pixel-for-pixel.
-                    using var bFit = new MagickImageCollection();
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_PreparingFrames);
-                    for (int bi = 0; bi < bSrc.Count; bi++)
-                    {
-                        bFit.Add(FitToCanvas(bSrc[bi], targetW, targetH));
-                        if ((bi + 1) % 5 == 0 || bi + 1 == bSrc.Count)
-                            SetProgressBar(mainForm.pBarTaskStatus, (bi + 1) * 100 / bSrc.Count, 100);
-                    }
+                    using var bFit = LoadFitted(mainForm, settings.InputBPath, targetW, targetH);
 
-                    // Per-frame start times + total length for A and B.
-                    int aTicks = (int)aSrc[0].AnimationTicksPerSecond; if (aTicks <= 0) aTicks = 100;
-                    int bTicks = (int)bSrc[0].AnimationTicksPerSecond; if (bTicks <= 0) bTicks = 100;
-                    double[] aStart = FrameStartSeconds(aSrc, aTicks, out double aDur);
-                    double[] bStart = FrameStartSeconds(bSrc, bTicks, out double bDur);
+                    var timeline = MorphTimeline.Build(DelaysCs(aSrc), DelaysCs(bFit),
+                        settings.PreRollSeconds, settings.MorphSeconds, settings.Fps);
 
-                    double morph = MorphTimeline.ClampMorph(settings.MorphSeconds, bDur);
-                    double preRoll = settings.PreRollSeconds < 0.0 ? 0.0 : settings.PreRollSeconds;
-
-                    int estFrames = EstimateMorphFrames(aStart, bStart, preRoll, morph, settings.Fps);
-                    if (!ConfirmLargeCanvas(mainForm, estFrames, (uint)targetW, (uint)targetH))
+                    // Three collections are alive at once: A, B and the output.
+                    double estMb = EstimatePeakMemoryMB(aSrc.Count + bFit.Count + timeline.Count, aw, ah) / 2.0;
+                    if (!ConfirmLargeMemory(mainForm, estMb, aw, ah, timeline.Count))
                     {
                         canceled = true;
                         return;
                     }
 
-                    using var animation = BuildMorph(mainForm, aSrc, bFit, aStart, bStart, aDur, bDur,
-                        aTicks, bTicks, targetW, targetH, preRoll, morph, settings, estFrames);
+                    using var animation = BuildMorph(mainForm, aSrc, bFit, timeline, targetW, targetH, settings);
                     OptimizeAndWriteWithProgress(mainForm, animation, settings.OutputPath);
                 });
 
@@ -109,34 +96,20 @@ namespace GifProcessorApp
             }
         }
 
-        // Cumulative native start time (seconds) of each frame; out total clip length.
-        private static double[] FrameStartSeconds(MagickImageCollection col, int ticks, out double totalSeconds)
+        private static int[] DelaysCs(MagickImageCollection frames) =>
+            frames.Select(f => (int)f.AnimationDelay).ToArray();
+
+        // Loads B fitted onto A's canvas so the morph blends pixel-for-pixel. The full-size original is
+        // released before the morph starts.
+        private static MagickImageCollection LoadFitted(GifToolMainForm mainForm, string path, int targetW, int targetH)
         {
-            int n = col.Count;
-            double[] startSec = new double[n];
-            double acc = 0.0;
-            for (int i = 0; i < n; i++)
-            {
-                startSec[i] = acc;
-                acc += (double)col[i].AnimationDelay / ticks;
-            }
-            totalSeconds = acc;
-            return startSec;
+            using var source = LoadCoalesceWithProgress(mainForm, path);
+            return BuildFrames(mainForm, SteamGifCropper.Properties.Resources.Status_PreparingFrames, source.Count,
+                i => (FitToCanvas(source[i], targetW, targetH), (int)source[i].AnimationDelay));
         }
 
-        // preRoll frames of A + N morph frames + remaining frames of B.
-        private static int EstimateMorphFrames(double[] aStart, double[] bStart, double preRoll, double morph, int fps)
-        {
-            int pre = 0;
-            for (int i = 0; i < aStart.Length; i++) if (aStart[i] < preRoll) pre++;
-            int n = Math.Max(1, (int)Math.Round(morph * Math.Max(1, fps)));
-            int rem = 0;
-            for (int i = 0; i < bStart.Length; i++) if (bStart[i] >= morph) rem++;
-            return pre + n + rem;
-        }
-
-        // Scale `src` to fit a targetW x targetH canvas (preserve aspect), centred on transparent, with the
-        // source frame's timing carried over. Returns a new image exactly targetW x targetH.
+        // Scale `src` to fit a targetW x targetH canvas (preserve aspect), centred on transparent.
+        // Returns a new image exactly targetW x targetH.
         private static MagickImage FitToCanvas(IMagickImage<byte> src, int targetW, int targetH)
         {
             var scaled = (MagickImage)src.Clone();
@@ -147,8 +120,6 @@ namespace GifProcessorApp
             }
             if ((int)scaled.Width == targetW && (int)scaled.Height == targetH)
             {
-                scaled.AnimationDelay = src.AnimationDelay;
-                scaled.AnimationTicksPerSecond = src.AnimationTicksPerSecond;
                 return scaled;
             }
 
@@ -157,20 +128,14 @@ namespace GifProcessorApp
             int y = (targetH - (int)scaled.Height) / 2;
             canvas.Composite(scaled, x, y, CompositeOperator.Over);
             canvas.ResetPage();
-            canvas.AnimationDelay = src.AnimationDelay;
-            canvas.AnimationTicksPerSecond = src.AnimationTicksPerSecond;
             scaled.Dispose();
             return canvas;
         }
 
         private static MagickImageCollection BuildMorph(GifToolMainForm mainForm,
-            MagickImageCollection aSrc, MagickImageCollection bFit,
-            double[] aStart, double[] bStart, double aDur, double bDur, int aTicks, int bTicks,
-            int targetW, int targetH, double preRoll, double morph, MorphSettings settings, int totalFrames)
+            MagickImageCollection aSrc, MagickImageCollection bFit, List<MorphFrame> timeline,
+            int targetW, int targetH, MorphSettings settings)
         {
-            int fps = Math.Max(1, settings.Fps);
-            int delay = Math.Max(1, (int)Math.Round(100.0 / fps));
-
             RaindropSeed[] drops = settings.Style == MorphStyle.RaindropReveal
                 ? RaindropRevealField.BuildDrops(settings, targetW, targetH)
                 : null;
@@ -187,85 +152,35 @@ namespace GifProcessorApp
                 ? settings.ToWaterParams()
                 : default;
 
-            var result = new MagickImageCollection();
-            int built = 0;
+            double morphSeconds = timeline.Where(f => f.IndexA >= 0 && f.IndexB >= 0).Sum(f => f.DelayCs) / 100.0;
 
-            // Phase 1: A alone for the pre-roll, at A's native timing.
-            for (int i = 0; i < aSrc.Count; i++)
+            return BuildFrames(mainForm, SteamGifCropper.Properties.Resources.Status_MorphBuilding, timeline.Count,
+                i => (RenderFrame(timeline[i]), timeline[i].DelayCs));
+
+            IMagickImage<byte> RenderFrame(MorphFrame f)
             {
-                if (aStart[i] >= preRoll) break;
-                var frame = (MagickImage)aSrc[i].Clone();
-                frame.ResetPage();
-                frame.AnimationDelay = aSrc[i].AnimationDelay;
-                frame.AnimationTicksPerSecond = aTicks;
-                frame.GifDisposeMethod = GifDisposeMethod.Background;
-                result.Add(frame);
-                ReportMorph(mainForm, ++built, totalFrames);
-            }
+                if (f.IndexB < 0) return aSrc[f.IndexA].Clone();
+                if (f.IndexA < 0) return bFit[f.IndexB].Clone();
 
-            // Phase 2: the morph window (A and B both advance; A is fully gone by t=1).
-            int n = Math.Max(1, (int)Math.Round(morph * fps));
-            for (int k = 0; k < n; k++)
-            {
-                double tA = preRoll + (double)k / fps;
-                int idxA = GifEffectWindow.NearestFrameIndex(aStart, Math.Min(tA, Math.Max(0.0, aDur)));
-                double tB = (double)k / fps;
-                int idxB = GifEffectWindow.NearestFrameIndex(bStart, tB);
-                double t = n == 1 ? 1.0 : (double)k / (n - 1);
-
-                MagickImage frame;
+                var a = aSrc[f.IndexA];
+                var b = bFit[f.IndexB];
+                double t = f.Progress;
                 switch (settings.Style)
                 {
                     case MorphStyle.TileFlip:
-                        frame = TileFlipRenderer.RenderFrame(aSrc[idxA], bFit[idxB], t, grid, settings);
-                        break;
+                        return TileFlipRenderer.RenderFrame(a, b, t, grid, settings);
                     case MorphStyle.Spotlight:
-                        frame = SpotlightRenderer.RenderFrame(aSrc[idxA], bFit[idxB], t, morph, spot);
-                        break;
+                        return SpotlightRenderer.RenderFrame(a, b, t, morphSeconds, spot);
                     case MorphStyle.Jigsaw:
-                        frame = JigsawRenderer.RenderFrame(aSrc[idxA], bFit[idxB], t, grid, settings);
-                        break;
+                        return JigsawRenderer.RenderFrame(a, b, t, grid, settings);
                     case MorphStyle.Brick:
-                        frame = BrickRenderer.RenderFrame(aSrc[idxA], bFit[idxB], t, brick);
-                        break;
+                        return BrickRenderer.RenderFrame(a, b, t, brick);
                     case MorphStyle.WaterFill:
-                        // Fill rises over the morph window (t); te (elapsed seconds) animates the bubbles.
-                        frame = WaterRenderer.RenderFrame(aSrc[idxA], bFit[idxB], t, (double)k / fps, water);
-                        break;
+                        // Fill rises over the morph window (t); the elapsed seconds animate the bubbles.
+                        return WaterRenderer.RenderFrame(a, b, t, f.ElapsedSeconds, water);
                     default:
-                        frame = RaindropRevealRenderer.RenderFrame(aSrc[idxA], bFit[idxB], t, drops, settings.SoftEdge);
-                        break;
+                        return RaindropRevealRenderer.RenderFrame(a, b, t, drops, settings.SoftEdge);
                 }
-                frame.AnimationDelay = (uint)delay;
-                frame.AnimationTicksPerSecond = 100;
-                frame.GifDisposeMethod = GifDisposeMethod.Background;
-                result.Add(frame);
-                ReportMorph(mainForm, ++built, totalFrames);
-            }
-
-            // Phase 3: B's remaining footage, at B's native timing.
-            for (int i = 0; i < bFit.Count; i++)
-            {
-                if (bStart[i] < morph) continue;
-                var frame = (MagickImage)bFit[i].Clone();
-                frame.ResetPage();
-                frame.AnimationDelay = bFit[i].AnimationDelay;
-                frame.AnimationTicksPerSecond = bTicks;
-                frame.GifDisposeMethod = GifDisposeMethod.Background;
-                result.Add(frame);
-                ReportMorph(mainForm, ++built, totalFrames);
-            }
-
-            return result;
-        }
-
-        private static void ReportMorph(GifToolMainForm mainForm, int built, int total)
-        {
-            if (total <= 0) total = 1;
-            if (built % 5 == 0 || built == total)
-            {
-                SetProgressBar(mainForm.pBarTaskStatus, built * 100 / total, 100);
-                SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_MorphBuilding);
             }
         }
 

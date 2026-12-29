@@ -114,6 +114,7 @@ namespace GifProcessorApp
             UpdateUIText();
             RefreshStyleVisibility();
             RefreshJigsawColorEnabled();
+            DialogLayout.FitLabels(this, _raindropControls, _tileControls, _spotlightControls, _jigsawControls, _brickControls, _waterControls);
             ApplyTheme();
         }
 
@@ -420,7 +421,7 @@ namespace GifProcessorApp
             };
             if (sfd.ShowDialog() == DialogResult.OK)
             {
-                txtOutput.Text = sfd.FileName;
+                DialogHelpers.SetConfirmedOutput(txtOutput, sfd.FileName);
             }
         }
 
@@ -437,6 +438,7 @@ namespace GifProcessorApp
                 MessageBox.Show(this, Resources.ScrollDialog_OutputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            if (!DialogHelpers.ConfirmOutput(this, txtOutput, txtInputA.Text, txtInputB.Text)) return;
             DialogResult = DialogResult.OK;
             Close();
         }
@@ -482,7 +484,7 @@ namespace GifProcessorApp
             lblMorph = new Label { Location = new Point(196, 198), Size = new Size(76, 20), Text = "Morph" };
             numMorph = MakeNum(274, 196, 56, 2, 0.10m, 120.00m, 0.25m, 3.00m);
             lblFps = new Label { Location = new Point(338, 198), Size = new Size(34, 20), Text = "FPS" };
-            numFps = MakeNum(374, 196, 46, 0, 5m, 60m, 1m, 20m);
+            numFps = MakeNum(374, 196, 46, 0, 5m, GifTiming.MaxFps, 1m, 20m);
             // Keep-size goes on the style row (its own space) so the long localized label isn't clipped.
             chkKeepSize = new CheckBox { Location = new Point(270, 166), Size = new Size(252, 22), Text = "Keep original size", UseVisualStyleBackColor = true };
 

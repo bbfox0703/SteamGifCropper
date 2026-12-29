@@ -64,4 +64,11 @@ public class TileFlipGeometryTests
         Assert.Equal(0, TileFlipGeometry.CellAxis(0, TileFlipDirection.Left, 7));
         Assert.Equal(0, TileFlipGeometry.CellAxis(3, TileFlipDirection.Right, 7));
     }
+
+    [Fact]
+    public void ComputeGrid_MoreDivisionsThanPixels_KeepsCellsAtLeastOnePixel()
+    {
+        var grid = TileFlipGeometry.ComputeGrid(6, 4, 40);
+        Assert.Equal((6, 4), (grid.Cols, grid.Rows));
+    }
 }

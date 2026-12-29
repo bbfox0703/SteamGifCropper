@@ -124,4 +124,18 @@ public class WaterFieldTests
         Assert.Equal(255, p.BubbleG);
         Assert.Equal(255, p.BubbleB);
     }
+
+    [Theory]
+    [InlineData(WaterDirection.Up)]
+    [InlineData(WaterDirection.Down)]
+    [InlineData(WaterDirection.Left)]
+    [InlineData(WaterDirection.Right)]
+    public void IsUnderwater_FullTank_CoversEveryEdge(WaterDirection direction)
+    {
+        var p = new WaterParams { Direction = direction, SurfaceWobble = 6 };
+        foreach (var (x, y) in new[] { (0, 0), (19, 0), (0, 9), (19, 9) })
+        {
+            Assert.True(WaterField.IsUnderwater(x, y, 1.0, 1.0, 20, 10, p), $"({x},{y}) is dry");
+        }
+    }
 }

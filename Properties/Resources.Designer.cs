@@ -142,15 +142,6 @@ namespace SteamGifCropper.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to GIF #{0} ({1}) must have palette-based colors (8-bit).\nCurrent color type: {2}.
-        /// </summary>
-        internal static string Error_InvalidColorType {
-            get {
-                return ResourceManager.GetString("Error_InvalidColorType", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Insufficient cache resources. Reduce image size or increase memory/disk limits.
         /// </summary>
         internal static string Error_CacheResourcesExhausted {
@@ -165,15 +156,6 @@ namespace SteamGifCropper.Properties {
         internal static string Error_Occurred {
             get {
                 return ResourceManager.GetString("Error_Occurred", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Palette size must be between 32 and 256..
-        /// </summary>
-        internal static string Error_PaletteRange {
-            get {
-                return ResourceManager.GetString("Error_PaletteRange", resourceCulture);
             }
         }
         
@@ -367,15 +349,6 @@ namespace SteamGifCropper.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Analyzing GIF files....
-        /// </summary>
-        internal static string Message_AnalyzingGifs {
-            get {
-                return ResourceManager.GetString("Message_AnalyzingGifs", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Merging GIF files....
         /// </summary>
         internal static string Message_MergingGifs {
@@ -390,15 +363,6 @@ namespace SteamGifCropper.Properties {
         internal static string Message_OverlayComplete {
             get {
                 return ResourceManager.GetString("Message_OverlayComplete", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to GIF processing with reduced palette completed successfully!.
-        /// </summary>
-        internal static string Message_PaletteProcessingComplete {
-            get {
-                return ResourceManager.GetString("Message_PaletteProcessingComplete", resourceCulture);
             }
         }
         
@@ -543,6 +507,30 @@ namespace SteamGifCropper.Properties {
             }
         }
 
+        internal static string Label_Lossy {
+            get {
+                return ResourceManager.GetString("Label_Lossy", resourceCulture);
+            }
+        }
+
+        internal static string Label_Palette {
+            get {
+                return ResourceManager.GetString("Label_Palette", resourceCulture);
+            }
+        }
+
+        internal static string Label_Optimize {
+            get {
+                return ResourceManager.GetString("Label_Optimize", resourceCulture);
+            }
+        }
+
+        internal static string Group_Dither {
+            get {
+                return ResourceManager.GetString("Group_Dither", resourceCulture);
+            }
+        }
+
         internal static string Button_GifsicleSingle {
             get {
                 return ResourceManager.GetString("Button_GifsicleSingle", resourceCulture);
@@ -591,6 +579,30 @@ namespace SteamGifCropper.Properties {
             }
         }
 
+        internal static string Status_AutoFitKeptOriginal {
+            get {
+                return ResourceManager.GetString("Status_AutoFitKeptOriginal", resourceCulture);
+            }
+        }
+
+        internal static string AutoFit_ReportAlreadyUnder {
+            get {
+                return ResourceManager.GetString("AutoFit_ReportAlreadyUnder", resourceCulture);
+            }
+        }
+
+        internal static string AutoFit_ReportDone {
+            get {
+                return ResourceManager.GetString("AutoFit_ReportDone", resourceCulture);
+            }
+        }
+
+        internal static string AutoFit_ReportOverTarget {
+            get {
+                return ResourceManager.GetString("AutoFit_ReportOverTarget", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Skipped gifsicle (below {0} KB).
         /// </summary>
@@ -628,15 +640,6 @@ namespace SteamGifCropper.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Merging GIFs horizontally to 766px width....
-        /// </summary>
-        internal static string Status_MergingHorizontally {
-            get {
-                return ResourceManager.GetString("Status_MergingHorizontally", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Optimizing....
         /// </summary>
         internal static string Status_Optimizing {
@@ -673,47 +676,11 @@ namespace SteamGifCropper.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Processing with reduced palette....
-        /// </summary>
-        internal static string Status_ProcessingPalette {
-            get {
-                return ResourceManager.GetString("Status_ProcessingPalette", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Processing part {0} with palette reduction, frame {1}....
-        /// </summary>
-        internal static string Status_ProcessingPartPalette {
-            get {
-                return ResourceManager.GetString("Status_ProcessingPartPalette", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Ready.
         /// </summary>
         internal static string Status_Ready {
             get {
                 return ResourceManager.GetString("Status_Ready", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Resizing GIF #{0} to {1}px width....
-        /// </summary>
-        internal static string Status_ResizingGif {
-            get {
-                return ResourceManager.GetString("Status_ResizingGif", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Resizing GIF #{0} - Frame {1}/{2}....
-        /// </summary>
-        internal static string Status_ResizingGifFrame {
-            get {
-                return ResourceManager.GetString("Status_ResizingGifFrame", resourceCulture);
             }
         }
         
@@ -725,6 +692,18 @@ namespace SteamGifCropper.Properties {
                 return ResourceManager.GetString("Status_RestoringTailBytes", resourceCulture);
             }
         }
+
+        internal static string Status_RestoringTailBytesProgress {
+            get {
+                return ResourceManager.GetString("Status_RestoringTailBytesProgress", resourceCulture);
+            }
+        }
+
+        internal static string Status_ModifyingTailBytesProgress {
+            get {
+                return ResourceManager.GetString("Status_ModifyingTailBytesProgress", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Saving....
@@ -734,31 +713,16 @@ namespace SteamGifCropper.Properties {
                 return ResourceManager.GetString("Status_Saving", resourceCulture);
             }
         }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Shortest duration: {0:F1}s (GIF #{1}).
-        /// </summary>
-        internal static string Status_ShortestDuration {
+
+        internal static string Status_SplittingPart {
             get {
-                return ResourceManager.GetString("Status_ShortestDuration", resourceCulture);
+                return ResourceManager.GetString("Status_SplittingPart", resourceCulture);
             }
         }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Synchronizing animation durations....
-        /// </summary>
-        internal static string Status_SynchronizingDurations {
+
+        internal static string Status_PartSaved {
             get {
-                return ResourceManager.GetString("Status_SynchronizingDurations", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Synchronizing GIF #{0} duration....
-        /// </summary>
-        internal static string Status_SynchronizingGif {
-            get {
-                return ResourceManager.GetString("Status_SynchronizingGif", resourceCulture);
+                return ResourceManager.GetString("Status_PartSaved", resourceCulture);
             }
         }
         
@@ -804,15 +768,6 @@ namespace SteamGifCropper.Properties {
         internal static string Title_InitializationError {
             get {
                 return ResourceManager.GetString("Title_InitializationError", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Invalid Color Type.
-        /// </summary>
-        internal static string Title_InvalidColorType {
-            get {
-                return ResourceManager.GetString("Title_InvalidColorType", resourceCulture);
             }
         }
         
@@ -1069,38 +1024,17 @@ namespace SteamGifCropper.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Cannot change the GIF trailer byte of a source file (it may be read-only or in use). The merge has been aborted....
-        /// </summary>
-        internal static string MergeDialog_TailByteFlipError {
-            get {
-                return ResourceManager.GetString("MergeDialog_TailByteFlipError", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The merge did not complete. The Steam trailer byte (0x21) of the following source file(s) was temporarily changed....
-        /// </summary>
-        internal static string MergeDialog_TailFilesModifiedOnError {
-            get {
-                return ResourceManager.GetString("MergeDialog_TailFilesModifiedOnError", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Warning: the Steam trailer byte (0x21) could not be restored on the following file(s); they remain at 0x3B:.
-        /// </summary>
-        internal static string MergeDialog_TailRestoreWarning {
-            get {
-                return ResourceManager.GetString("MergeDialog_TailRestoreWarning", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Select GIF files to merge.
         /// </summary>
         internal static string MergeDialog_SelectGifFiles {
             get {
                 return ResourceManager.GetString("MergeDialog_SelectGifFiles", resourceCulture);
+            }
+        }
+
+        internal static string MergeDialog_GifFiles {
+            get {
+                return ResourceManager.GetString("MergeDialog_GifFiles", resourceCulture);
             }
         }
         
@@ -1375,15 +1309,6 @@ namespace SteamGifCropper.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Short clip - CPU more efficient....
-        /// </summary>
-        internal static string Mp4ToGif_ShortClipCpu {
-            get {
-                return ResourceManager.GetString("Mp4ToGif_ShortClipCpu", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to MP4 to GIF conversion completed successfully!.
         /// </summary>
         internal static string Mp4ToGif_Success {
@@ -1434,6 +1359,15 @@ namespace SteamGifCropper.Properties {
         internal static string Mp4ToGif_Error_Unexpected {
             get {
                 return ResourceManager.GetString("Mp4ToGif_Error_Unexpected", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The start time ({0:g}) is past the end of the video ({1:g})..
+        /// </summary>
+        internal static string Mp4ToGif_Error_StartPastEnd {
+            get {
+                return ResourceManager.GetString("Mp4ToGif_Error_StartPastEnd", resourceCulture);
             }
         }
 
@@ -1602,6 +1536,18 @@ namespace SteamGifCropper.Properties {
             }
         }
 
+        internal static string Dialog_OutputIsInput {
+            get {
+                return ResourceManager.GetString("Dialog_OutputIsInput", resourceCulture);
+            }
+        }
+
+        internal static string Dialog_ConfirmOverwrite {
+            get {
+                return ResourceManager.GetString("Dialog_ConfirmOverwrite", resourceCulture);
+            }
+        }
+
         internal static string ScrollDialog_DirRight {
             get {
                 return ResourceManager.GetString("ScrollDialog_DirRight", resourceCulture);
@@ -1650,12 +1596,6 @@ namespace SteamGifCropper.Properties {
             }
         }
 
-        internal static string Warning_FPS_Mismatch {
-            get {
-                return ResourceManager.GetString("Warning_FPS_Mismatch", resourceCulture);
-            }
-        }
-
         // Concatenate Dialog Resources
         internal static string ConcatenateDialog_Title {
             get {
@@ -1672,6 +1612,12 @@ namespace SteamGifCropper.Properties {
         internal static string ConcatenateDialog_GifFiles {
             get {
                 return ResourceManager.GetString("ConcatenateDialog_GifFiles", resourceCulture);
+            }
+        }
+
+        internal static string ConcatenateDialog_SelectGifFiles {
+            get {
+                return ResourceManager.GetString("ConcatenateDialog_SelectGifFiles", resourceCulture);
             }
         }
 
@@ -1744,6 +1690,12 @@ namespace SteamGifCropper.Properties {
         internal static string ConcatenateDialog_OutputFile {
             get {
                 return ResourceManager.GetString("ConcatenateDialog_OutputFile", resourceCulture);
+            }
+        }
+
+        internal static string ConcatenateDialog_SaveOutput {
+            get {
+                return ResourceManager.GetString("ConcatenateDialog_SaveOutput", resourceCulture);
             }
         }
 
@@ -2597,12 +2549,6 @@ namespace SteamGifCropper.Properties {
         internal static string WaterDialog_Wobble {
             get {
                 return ResourceManager.GetString("WaterDialog_Wobble", resourceCulture);
-            }
-        }
-
-        internal static string WaterDialog_BubbleCount {
-            get {
-                return ResourceManager.GetString("WaterDialog_BubbleCount", resourceCulture);
             }
         }
 

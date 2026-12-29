@@ -50,6 +50,7 @@ namespace GifProcessorApp
             // 
             txtGifPath.Location = new System.Drawing.Point(60, 12);
             txtGifPath.Name = "txtGifPath";
+            txtGifPath.ReadOnly = true;
             txtGifPath.Size = new System.Drawing.Size(260, 23);
             txtGifPath.TabIndex = 1;
             // 
@@ -132,7 +133,7 @@ namespace GifProcessorApp
             // numFps
             // 
             numFps.Location = new System.Drawing.Point(71, 136);
-            numFps.Maximum = new decimal(new int[] { 120, 0, 0, 0 });
+            numFps.Maximum = new decimal(new int[] { 50, 0, 0, 0 });
             numFps.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numFps.Name = "numFps";
             numFps.Size = new System.Drawing.Size(120, 23);

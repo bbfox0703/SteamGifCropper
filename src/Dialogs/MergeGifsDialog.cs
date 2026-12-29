@@ -23,11 +23,13 @@ namespace GifProcessorApp
         private Label lblGifFiles;
         private Label lblOutput;
         private Label lblInstructions;
+        private string _suggestedOutput = string.Empty;
 
         public MergeGifsDialog()
         {
             SelectedFilePaths = new List<string>();
             InitializeComponent();
+            DialogLayout.FitLabels(this);
             ApplyTheme();
         }
 
@@ -176,7 +178,7 @@ namespace GifProcessorApp
             lblGifFiles.Name = "lblGifFiles";
             lblGifFiles.Size = new System.Drawing.Size(108, 20);
             lblGifFiles.TabIndex = 1;
-            lblGifFiles.Text = "GIF Files (2-5):";
+            lblGifFiles.Text = SteamGifCropper.Properties.Resources.MergeDialog_GifFiles;
             // 
             // lstGifFiles
             // 
@@ -262,7 +264,6 @@ namespace GifProcessorApp
             // 
             // btnOK
             // 
-            btnOK.DialogResult = DialogResult.OK;
             btnOK.Location = new System.Drawing.Point(334, 299);
             btnOK.Margin = new Padding(41, 19, 41, 19);
             btnOK.Name = "btnOK";
@@ -318,7 +319,7 @@ namespace GifProcessorApp
         {
             if (lstGifFiles.Items.Count >= 5)
             {
-                MessageBox.Show(SteamGifCropper.Properties.Resources.Message_GifFileCount, 
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, SteamGifCropper.Properties.Resources.Message_GifFileCount, 
                                SteamGifCropper.Properties.Resources.Title_Warning, 
                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -392,19 +393,21 @@ namespace GifProcessorApp
             {
                 if (saveFileDialog.ShowDialog() == DialogResult.OK)
                 {
-                    txtOutputPath.Text = saveFileDialog.FileName;
+                    DialogHelpers.SetConfirmedOutput(txtOutputPath, saveFileDialog.FileName);
                 }
             }
         }
 
         private void UpdateOutputPath()
         {
-            if (lstGifFiles.Items.Count > 0)
+            // The suggestion follows the first file until the user picks a path of their own.
+            if (lstGifFiles.Items.Count > 0 && txtOutputPath.Text == _suggestedOutput)
             {
                 string firstFile = lstGifFiles.Items[0].ToString();
                 string directory = Path.GetDirectoryName(firstFile);
                 string baseName = Path.GetFileNameWithoutExtension(firstFile);
-                txtOutputPath.Text = Path.Combine(directory, $"{baseName}_merged.gif");
+                _suggestedOutput = Path.Combine(directory, $"{baseName}_merged.gif");
+                txtOutputPath.Text = _suggestedOutput;
             }
         }
 
@@ -412,7 +415,7 @@ namespace GifProcessorApp
         {
             if (lstGifFiles.Items.Count < 2 || lstGifFiles.Items.Count > 5)
             {
-                MessageBox.Show(SteamGifCropper.Properties.Resources.Message_GifFileCount, 
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, SteamGifCropper.Properties.Resources.Message_GifFileCount, 
                                SteamGifCropper.Properties.Resources.Title_Warning, 
                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -422,7 +425,7 @@ namespace GifProcessorApp
             {
                 if (!File.Exists(filePath))
                 {
-                    MessageBox.Show(
+                    WindowsThemeManager.ShowThemeAwareMessageBox(this,
                         string.Format(SteamGifCropper.Properties.Resources.MergeDialog_FileNotFound,
                                       Path.GetFileName(filePath)),
                         SteamGifCropper.Properties.Resources.Title_Error,
@@ -433,12 +436,14 @@ namespace GifProcessorApp
 
             if (string.IsNullOrEmpty(txtOutputPath.Text))
             {
-                MessageBox.Show(
+                WindowsThemeManager.ShowThemeAwareMessageBox(this,
                     SteamGifCropper.Properties.Resources.MergeDialog_RequireOutput,
                     SteamGifCropper.Properties.Resources.Title_Warning,
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
+            if (!DialogHelpers.ConfirmOutput(this, txtOutputPath, lstGifFiles.Items.Cast<string>().ToArray())) return;
 
             var outputDir = Path.GetDirectoryName(txtOutputPath.Text);
             if (!string.IsNullOrEmpty(outputDir) && !Directory.Exists(outputDir))
@@ -449,7 +454,7 @@ namespace GifProcessorApp
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(
+                    WindowsThemeManager.ShowThemeAwareMessageBox(this,
                         $"{SteamGifCropper.Properties.Resources.MergeDialog_CannotCreateDir}\n{ex.Message}",
                         SteamGifCropper.Properties.Resources.Title_Error,
                         MessageBoxButtons.OK, MessageBoxIcon.Error);

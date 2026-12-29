@@ -52,6 +52,7 @@ namespace GifProcessorApp
             pnlColorPreview.BackColor = LineColor;
             OnLineStyleChanged(null, EventArgs.Empty);
             UpdateUIText();
+            DialogLayout.FitLabels(this);
             ApplyTheme();
         }
 

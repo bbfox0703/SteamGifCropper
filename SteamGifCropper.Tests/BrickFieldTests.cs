@@ -67,6 +67,14 @@ public class BrickFieldTests
     }
 
     [Fact]
+    public void Planks_MorePiecesThanPixels_StillTileTheAxis()
+    {
+        var planks = BrickField.Planks(1.0, Params(pieces: 30), 12);
+        Assert.Equal(Enumerable.Range(0, 12), planks.Select(p => p.SliceStart).Order());
+        Assert.All(planks, p => Assert.Equal(1, p.SliceLen));
+    }
+
+    [Fact]
     public void IsVertical_MatchesDirection()
     {
         Assert.True(BrickField.IsVertical(BrickDirection.Down));

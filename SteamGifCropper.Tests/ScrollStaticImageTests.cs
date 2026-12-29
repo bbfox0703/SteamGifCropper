@@ -7,6 +7,16 @@ namespace SteamGifCropper.Tests;
 
 public class ScrollStaticImageTests
 {
+    // The test photos are 1536x1024; scrolling them at full size takes minutes.
+    private static string SmallCopy(string fileName, string directory)
+    {
+        string path = Path.Combine(directory, "input.png");
+        using var image = new MagickImage(Path.Combine("TestData", fileName));
+        image.Resize(96, 64);
+        image.Write(path);
+        return path;
+    }
+
     [Fact]
     public void ScrollStaticImage_CreatesExpectedFrames()
     {
@@ -20,7 +30,7 @@ public class ScrollStaticImageTests
 
         GifProcessor.ScrollStaticImage(input, output, ScrollDirection.Right, 1, 1, true, 0, 10);
 
-        using var collection = new MagickImageCollection(output);
+        using var collection = GifTestHelper.Load(output);
         Assert.Equal(10, collection.Count);
 
         Directory.Delete(tempDir, true);
@@ -44,7 +54,7 @@ public class ScrollStaticImageTests
 
             GifProcessor.ScrollStaticImage(input, output, ScrollDirection.Right, 0, 1, true, 0, 10);
         
-            using var collection = new MagickImageCollection(output);
+            using var collection = GifTestHelper.Load(output);
             Assert.True(collection.Count > 1);
         }
         finally
@@ -60,8 +70,8 @@ public class ScrollStaticImageTests
     [InlineData("Scroll_test_2.png", ScrollDirection.Down, 3, 10)]
     public void ScrollStaticImage_DurationProducesExpectedScroll(string fileName, ScrollDirection direction, int duration, int framerate)
     {
-        string input = Path.Combine("TestData", fileName);
         string tempDir = Directory.CreateTempSubdirectory().FullName;
+        string input = SmallCopy(fileName, tempDir);
         string output = Path.Combine(tempDir, "out.gif");
 
         GifProcessor.ScrollStaticImage(input, output, direction, 0, duration, true, 0, framerate);
@@ -74,7 +84,7 @@ public class ScrollStaticImageTests
         };
         int expectedFrames = Math.Min(duration * framerate, distance);
 
-        using var collection = new MagickImageCollection(output);
+        using var collection = GifTestHelper.Load(output);
         Assert.Equal(expectedFrames, collection.Count);
 
         int signX = direction switch
@@ -118,13 +128,13 @@ public class ScrollStaticImageTests
     [Fact]
     public void ScrollStaticImage_WithDuration_ProducesAnimatedGif()
     {
-        string input = Path.Combine("TestData", "Scroll_test_1.png");
         string tempDir = Directory.CreateTempSubdirectory().FullName;
+        string input = SmallCopy("Scroll_test_1.png", tempDir);
         string output = Path.Combine(tempDir, "out.gif");
 
         GifProcessor.ScrollStaticImage(input, output, ScrollDirection.Right, 0, 2, true, 0, 10);
 
-        using var collection = new MagickImageCollection(output);
+        using var collection = GifTestHelper.Load(output);
         Assert.True(collection.Count > 1);
         Assert.Equal((ushort)0, collection[0].AnimationIterations);
         double diff = collection[0].Compare(collection[1], ErrorMetric.RootMeanSquared);
@@ -146,7 +156,7 @@ public class ScrollStaticImageTests
 
         GifProcessor.ScrollStaticImage(input, output, ScrollDirection.Right, 4, 0, false, 5, 10);
 
-        using var collection = new MagickImageCollection(output);
+        using var collection = GifTestHelper.Load(output);
         // step 4 with width 10 caps moves to floor(10/4)=2
         Assert.Equal(2, collection.Count);
 

@@ -37,9 +37,9 @@ namespace GifProcessorApp
         // Vertical wrap offset (in [0, canvasHeight)) for a reel at a given frame.
         //   - spin phase  [0, reelStopFrame): decelerating wrap-scroll, ends near 0.
         //   - bounce phase [reelStopFrame, reelStopFrame+overshootFrames): a single damped up/down
-        //     wobble around 0 (overshoot then settle).
+        //     wobble around 0 (overshoot in the direction of travel, then settle).
         //   - locked: returns 0 once frameIndex reaches reelStopFrame + overshootFrames.
-        // topToBottom flips the apparent scroll direction.
+        // A growing offset moves the content down; topToBottom = false mirrors the motion.
         public static int ReelOffsetY(int frameIndex, int reelStopFrame, int spins, int canvasHeight,
                                       bool topToBottom, int overshootFrames)
         {
@@ -57,7 +57,7 @@ namespace GifProcessorApp
                 double localT = (double)frameIndex / reelStopFrame; // [0, 1)
                 double eased = EaseOutCubic(localT);
                 double distance = spins * (double)canvasHeight * (1.0 - eased);
-                rawOffset = (int)Math.Round(distance);
+                rawOffset = -(int)Math.Round(distance); // rises towards 0: the content moves down
             }
             else
             {

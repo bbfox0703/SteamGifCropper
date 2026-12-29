@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using SteamGifCropper;
 
+namespace SteamGifCropper.Tests;
+
 public class ImageInputValidatorTests : IDisposable
 {
     private readonly string _tempDir;

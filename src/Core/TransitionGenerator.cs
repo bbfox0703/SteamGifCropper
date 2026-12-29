@@ -1,6 +1,7 @@
 #nullable disable
 using System;
-using System.Threading;
+using System.Collections.Generic;
+using System.Globalization;
 using ImageMagick;
 
 namespace GifProcessorApp
@@ -9,55 +10,49 @@ namespace GifProcessorApp
     /// Generates the frames of a transition between two GIF clips.
     ///
     /// DYNAMIC (overlap) model: a transition consumes the last N frames of the outgoing clip and the
-    /// first N frames of the incoming clip, where N = round(duration*fps). For transition frame i,
-    /// the outgoing clip's frame (count-N+i) is blended with the incoming clip's frame i — so BOTH
-    /// clips keep playing through the transition instead of freezing on a single boundary frame. The
-    /// concatenation assembler trims those N frames from each side so they are shown once (the overlap
-    /// shortens the total length by N frames per transition).
+    /// first N frames of the incoming clip. For transition frame i, the outgoing clip's frame
+    /// (count-N+i) is blended with the incoming clip's frame i — so BOTH clips keep playing through the
+    /// transition instead of freezing on a single boundary frame. The concatenation assembler trims
+    /// those N frames from each side so they are shown once (the overlap shortens the total length by N
+    /// frames per transition).
     /// </summary>
     public static class TransitionGenerator
     {
         /// <summary>
-        /// Number of transition frames for the given duration/fps, clamped so it never exceeds either
-        /// clip (the dynamic overlap needs N frames from each side). Returns 0 when there is no
-        /// transition. Pure — the assembler uses it to compute the trim, the generator to size the loop.
+        /// Frame count of each transition between consecutive clips (entry i joins clip i and i+1), for
+        /// clips that all have a constant frame delay. A transition never exceeds either of its clips, and
+        /// the two transitions of a middle clip share its frames, so no frame is used twice.
         /// </summary>
-        public static int GetFrameCount(float durationSeconds, int fps, int fromCount, int toCount)
+        public static int[] GetFrameCounts(float durationSeconds, int delayCs, int[] clipLengths)
         {
-            if (durationSeconds <= 0f || fps <= 0 || fromCount <= 0 || toCount <= 0)
-                return 0;
-            int n = (int)Math.Round(durationSeconds * fps);
-            if (n < 1) n = 1;
-            int maxN = Math.Min(fromCount, toCount);
-            if (n > maxN) n = maxN;
-            return n;
+            var counts = new int[Math.Max(0, clipLengths.Length - 1)];
+            if (durationSeconds <= 0f || delayCs <= 0) return counts;
+
+            int wanted = Math.Max(1, (int)Math.Round(durationSeconds * 100.0 / delayCs));
+            for (int i = 0; i < counts.Length; i++)
+            {
+                counts[i] = Math.Min(wanted, Math.Min(clipLengths[i], clipLengths[i + 1]));
+            }
+
+            for (int i = 1; i < counts.Length; i++)
+            {
+                int available = clipLengths[i];
+                if (counts[i - 1] + counts[i] > available)
+                {
+                    counts[i - 1] = Math.Min(counts[i - 1], (available + 1) / 2);
+                    counts[i] = Math.Min(counts[i], available - counts[i - 1]);
+                }
+            }
+            return counts;
         }
 
-        public static MagickImageCollection GenerateTransition(
-            MagickImageCollection fromCollection,
-            MagickImageCollection toCollection,
-            TransitionType transitionType,
-            float durationSeconds,
-            int fps,
-            IProgress<(int current, int total, string status)> progress = null,
-            CancellationToken cancellationToken = default)
+        /// <summary>
+        /// Renders the transition one frame at a time, on a width x height canvas. The caller owns the frames.
+        /// </summary>
+        public static IEnumerable<MagickImage> RenderTransition(MagickImageCollection fromClip, MagickImageCollection toClip,
+            TransitionType transitionType, int frames, int delayCs, int width, int height)
         {
-            var result = new MagickImageCollection();
-
-            if (fromCollection == null || toCollection == null || fromCollection.Count == 0 || toCollection.Count == 0)
-                return result;
-            if (transitionType == TransitionType.None || durationSeconds <= 0)
-                return result;
-
-            int fromCount = fromCollection.Count;
-            int toCount = toCollection.Count;
-            int frames = GetFrameCount(durationSeconds, fps, fromCount, toCount);
-            if (frames <= 0)
-                return result;
-
-            int width = Math.Max((int)fromCollection[fromCount - 1].Width, (int)toCollection[0].Width);
-            int height = Math.Max((int)fromCollection[fromCount - 1].Height, (int)toCollection[0].Height);
-            uint frameDelay = (uint)Math.Max(1, 100 / Math.Max(1, fps));
+            double maxRadius = Math.Sqrt((width / 2.0) * (width / 2.0) + (height / 2.0) * (height / 2.0));
 
             // Per-transition state that must stay stable across frames.
             byte[] dissolveThresholds = null;
@@ -68,49 +63,33 @@ namespace GifProcessorApp
                 new Random(20240601).NextBytes(dissolveThresholds);
             }
 
-            RippleDrop[] rippleDrops = null;
-            RippleMedium rippleMedium = default;
-            if (transitionType == TransitionType.Ripple)
+            var rippleDrops = new[] { new RippleDrop(width / 2.0, height / 2.0, 0.0, 1.0) };
+            var rippleMedium = new RippleMedium
             {
-                double maxR = Math.Sqrt((width / 2.0) * (width / 2.0) + (height / 2.0) * (height / 2.0));
-                rippleDrops = new[] { new RippleDrop(width / 2.0, height / 2.0, 0.0, 1.0) };
-                rippleMedium = new RippleMedium
-                {
-                    WaveSpeed = Math.Max(1.0, maxR),     // front reaches the corner by t=1 (we feed t as seconds)
-                    Wavelength = Math.Max(8.0, width / 6.0),
-                    SpatialDamping = 0.003,
-                    TimeDamping = 0.0,                   // no settling within the short transition
-                    Strength = Math.Max(4.0, width / 80.0),
-                    Threshold = 0.001
-                };
-            }
-
-            double maxRadius = Math.Sqrt((width / 2.0) * (width / 2.0) + (height / 2.0) * (height / 2.0));
+                WaveSpeed = Math.Max(1.0, maxRadius), // front reaches the corner by t=1 (we feed t as seconds)
+                Wavelength = Math.Max(8.0, width / 6.0),
+                SpatialDamping = 0.003,
+                TimeDamping = 0.0,                    // Ripple() fades the wave in and out itself
+                Strength = Math.Max(4.0, width / 80.0),
+                Threshold = 0.001
+            };
 
             for (int i = 0; i < frames; i++)
             {
-                if (i % 4 == 0)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    Thread.Yield();
-                }
-
                 double t = frames == 1 ? 1.0 : (double)i / (frames - 1);
-                progress?.Report((i + 1, frames, $"Generating {transitionType} frame {i + 1}/{frames}"));
 
                 // Running frames: outgoing clip's tail and incoming clip's head both advance.
-                using var fromFrame = Normalize((MagickImage)fromCollection[fromCount - frames + i], width, height);
-                using var toFrame = Normalize((MagickImage)toCollection[i], width, height);
+                using var fromFrame = Normalize(fromClip[fromClip.Count - frames + i], width, height);
+                using var toFrame = Normalize(toClip[i], width, height);
 
                 MagickImage frame = RenderFrame(transitionType, fromFrame, toFrame, t, width, height,
                     dissolveThresholds, maxRadius, rippleDrops, rippleMedium);
 
-                frame.AnimationDelay = frameDelay;
+                frame.AnimationDelay = (uint)delayCs;
+                frame.AnimationTicksPerSecond = 100;
                 frame.GifDisposeMethod = GifDisposeMethod.Background;
-                result.Add(frame);
+                yield return frame;
             }
-
-            return result;
         }
 
         // ---- per-frame renderers -------------------------------------------------------------
@@ -122,9 +101,9 @@ namespace GifProcessorApp
             switch (type)
             {
                 case TransitionType.Fade:
-                    return Blend(from, to, t, w, h);
+                    return Blend(from, to, t);
                 case TransitionType.CrossFade:
-                    return Blend(from, to, EaseInOutCubic(t), w, h);
+                    return Blend(from, to, EaseInOutCubic(t));
 
                 case TransitionType.SlideLeft:
                     return Slide(from, to, t, w, h, -t * w, 0, (1 - t) * w, 0);
@@ -156,7 +135,7 @@ namespace GifProcessorApp
                 {
                     double r = (1 - t) * maxRadius;
                     double cx = w / 2.0, cy = h / 2.0;
-                    return Reveal(to, from, w, h, (x, y) => Dist(x, y, cx, cy) <= r); // A inside the shrinking circle, B outside
+                    return Reveal(to, from, w, h, (x, y) => t < 1 && Dist(x, y, cx, cy) <= r); // A inside the shrinking circle, B outside
                 }
 
                 case TransitionType.WipeLeft:
@@ -179,27 +158,19 @@ namespace GifProcessorApp
                 case TransitionType.BlurDissolve:
                     return BlurDissolve(from, to, t, w, h);
                 case TransitionType.Ripple:
-                    return Ripple(from, to, t, w, h, rippleDrops, rippleMedium);
+                    return Ripple(from, to, t, rippleDrops, rippleMedium);
 
                 default:
-                    return Blend(from, to, t, w, h);
+                    return Blend(from, to, t);
             }
         }
 
-        // Cross-dissolve: from at opacity (1-amount) under to at opacity (amount).
-        private static MagickImage Blend(MagickImage from, MagickImage to, double amount, int w, int h)
+        // Cross-dissolve: a true interpolation from A (amount 0) to B (amount 1), alpha included.
+        private static MagickImage Blend(MagickImage from, MagickImage to, double amount)
         {
-            var frame = new MagickImage(MagickColors.Transparent, (uint)w, (uint)h);
-            using (var a = (MagickImage)from.Clone())
-            {
-                a.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, 1.0 - amount);
-                frame.Composite(a, CompositeOperator.Over);
-            }
-            using (var b = (MagickImage)to.Clone())
-            {
-                b.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, amount);
-                frame.Composite(b, CompositeOperator.Over);
-            }
+            var frame = (MagickImage)from.Clone();
+            frame.Alpha(AlphaOption.Set);
+            frame.Composite(to, CompositeOperator.Blend, (amount * 100.0).ToString(CultureInfo.InvariantCulture));
             return frame;
         }
 
@@ -214,68 +185,48 @@ namespace GifProcessorApp
 
         private static MagickImage Zoom(MagickImage from, MagickImage to, double t, int w, int h, bool zoomIn)
         {
-            var frame = new MagickImage(MagickColors.Transparent, (uint)w, (uint)h);
             double scale = zoomIn ? (1.0 + t) : (2.0 - t);
-            using (var scaled = (MagickImage)from.Clone())
-            {
-                scaled.Resize(new MagickGeometry((uint)Math.Max(1, w * scale), (uint)Math.Max(1, h * scale)) { IgnoreAspectRatio = true });
-                scaled.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, 1.0 - t);
-                int x = (w - (int)scaled.Width) / 2;
-                int y = (h - (int)scaled.Height) / 2;
-                frame.Composite(scaled, x, y, CompositeOperator.Over);
-            }
-            using (var b = (MagickImage)to.Clone())
-            {
-                b.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, t);
-                frame.Composite(b, CompositeOperator.Over);
-            }
-            return frame;
+            using var scaled = (MagickImage)from.Clone();
+            scaled.Resize(new MagickGeometry((uint)Math.Max(1, w * scale), (uint)Math.Max(1, h * scale)) { IgnoreAspectRatio = true });
+
+            using var zoomed = Normalize(scaled, w, h); // centred, cropped to the canvas
+            return Blend(zoomed, to, t);
         }
 
-        // Lay `overlay` over `baseFrame` only where predicate(x,y) is true (a hard reveal mask).
+        // Takes each pixel (alpha included) from `overlay` where predicate(x,y) is true, else from `baseFrame`.
         private static MagickImage Reveal(MagickImage baseFrame, MagickImage overlay, int w, int h, Func<int, int, bool> revealed)
         {
-            using var mask = new MagickImage(MagickColors.Black, (uint)w, (uint)h);
-            int channels = (int)mask.ChannelCount;
-            var maskPixels = new byte[w * h * channels];
+            byte[] output = ReadRgba(baseFrame);
+            byte[] source = ReadRgba(overlay);
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
-                    byte value = revealed(x, y) ? (byte)255 : (byte)0;
-                    int baseIndex = (y * w + x) * channels;
-                    for (int c = 0; c < channels; c++)
-                        maskPixels[baseIndex + c] = value;
+                    if (revealed(x, y))
+                    {
+                        int index = (y * w + x) * 4;
+                        Buffer.BlockCopy(source, index, output, index, 4);
+                    }
                 }
             }
-            using (var pixels = mask.GetPixels())
-            {
-                pixels.SetPixels(maskPixels);
-            }
 
-            using var maskedOverlay = (MagickImage)overlay.Clone();
-            maskedOverlay.Composite(mask, CompositeOperator.CopyAlpha);
-            var frame = (MagickImage)baseFrame.Clone();
-            frame.Composite(maskedOverlay, CompositeOperator.Over);
+            var frame = new MagickImage();
+            frame.ReadPixels(output, new PixelReadSettings((uint)w, (uint)h, StorageType.Char, "RGBA"));
             return frame;
+        }
+
+        private static byte[] ReadRgba(MagickImage image)
+        {
+            using var pixels = image.GetPixels();
+            return pixels.ToByteArray("RGBA");
         }
 
         private static MagickImage DipToBlack(MagickImage from, MagickImage to, double t, int w, int h)
         {
-            var frame = new MagickImage(MagickColors.Black, (uint)w, (uint)h);
-            if (t < 0.5)
-            {
-                using var a = (MagickImage)from.Clone();
-                a.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, 1.0 - t / 0.5); // fade A out to black
-                frame.Composite(a, CompositeOperator.Over);
-            }
-            else
-            {
-                using var b = (MagickImage)to.Clone();
-                b.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, (t - 0.5) / 0.5); // fade B in from black
-                frame.Composite(b, CompositeOperator.Over);
-            }
-            return frame;
+            using var black = new MagickImage(MagickColors.Black, (uint)w, (uint)h);
+            return t < 0.5
+                ? Blend(from, black, t / 0.5)          // fade A out to black
+                : Blend(black, to, (t - 0.5) / 0.5);   // fade B in from black
         }
 
         private static MagickImage BlurDissolve(MagickImage from, MagickImage to, double t, int w, int h)
@@ -285,24 +236,31 @@ namespace GifProcessorApp
             fromBlur.Blur(0, t * maxSigma);          // A gets blurrier as it leaves
             using var toBlur = (MagickImage)to.Clone();
             toBlur.Blur(0, (1.0 - t) * maxSigma);    // B starts blurred and sharpens in
-            return Blend(fromBlur, toBlur, t, w, h);
+            return Blend(fromBlur, toBlur, t);
         }
 
-        private static MagickImage Ripple(MagickImage from, MagickImage to, double t, int w, int h,
+        private static MagickImage Ripple(MagickImage from, MagickImage to, double t,
             RippleDrop[] drops, RippleMedium medium)
         {
-            using var blended = Blend(from, to, EaseInOutCubic(t), w, h);
-            // Feed t directly as the wave's elapsed seconds; the medium is tuned so the front crosses
-            // the frame by t=1, giving a watery wobble that peaks mid-transition and settles by the end.
+            using var blended = Blend(from, to, EaseInOutCubic(t));
+            // Feed t directly as the wave's elapsed seconds; the medium is tuned so the front crosses the
+            // frame by t=1. The strength peaks mid-transition and is zero at both ends, so neither clip jumps.
+            medium.Strength *= Math.Sin(Math.PI * t);
             return RippleRenderer.RenderFrame(blended, t, drops, medium);
         }
 
-        private static MagickImage Normalize(MagickImage source, int targetWidth, int targetHeight)
+        // Returns a copy of `source` centred on a targetWidth x targetHeight canvas, keeping its timing.
+        internal static MagickImage Normalize(IMagickImage<byte> source, int targetWidth, int targetHeight)
         {
             if ((int)source.Width == targetWidth && (int)source.Height == targetHeight)
                 return (MagickImage)source.Clone();
 
-            var canvas = new MagickImage(MagickColors.Transparent, (uint)targetWidth, (uint)targetHeight);
+            var canvas = new MagickImage(MagickColors.Transparent, (uint)targetWidth, (uint)targetHeight)
+            {
+                AnimationDelay = source.AnimationDelay,
+                AnimationTicksPerSecond = source.AnimationTicksPerSecond,
+                GifDisposeMethod = source.GifDisposeMethod
+            };
             int x = (targetWidth - (int)source.Width) / 2;
             int y = (targetHeight - (int)source.Height) / 2;
             canvas.Composite(source, x, y, CompositeOperator.Over);

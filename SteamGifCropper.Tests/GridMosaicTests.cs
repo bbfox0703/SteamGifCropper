@@ -66,9 +66,8 @@ public class GridMosaicTests
         // partWidth 20, fullHeight 15, image region 10 -> one vertical line at x=9..10 over rows 0..9.
         using var layer = GridMosaicRenderer.BuildGridLayer(20, 15, 10, grid);
         using var frame = new MagickImage(MagickColors.Red, 20, 15);
-        frame.HasAlpha = true;
 
-        GridMosaicRenderer.ApplyGridLayer(frame, layer, grid.Style);
+        GridMosaicRenderer.ApplyGridLayer(frame, layer, 0, grid.Style);
 
         using var pixels = frame.GetPixels();
         Assert.Equal(0, (int)pixels.GetPixel(9, 5).ToColor()!.A);    // line punched transparent
@@ -92,7 +91,7 @@ public class GridMosaicTests
         using var layer = GridMosaicRenderer.BuildGridLayer(20, 15, 10, grid);
         using var frame = new MagickImage(MagickColors.Red, 20, 15);
 
-        GridMosaicRenderer.ApplyGridLayer(frame, layer, grid.Style);
+        GridMosaicRenderer.ApplyGridLayer(frame, layer, 0, grid.Style);
 
         using var pixels = frame.GetPixels();
         var line = pixels.GetPixel(9, 5).ToColor()!;
@@ -103,6 +102,19 @@ public class GridMosaicTests
         var cell = pixels.GetPixel(0, 5).ToColor()!;
         Assert.Equal(255, (int)cell.R);
         Assert.Equal(0, (int)cell.G);
+    }
+
+    [Fact]
+    public void ApplyGridLayer_DrawsAtTheSlotOffset()
+    {
+        var grid = new GridMosaicSettings { ColumnsPerSlot = 2, Rows = 1, LineWidth = 2, Style = GridLineStyle.Solid, LineColor = System.Drawing.Color.Lime };
+        using var layer = GridMosaicRenderer.BuildGridLayer(20, 10, 10, grid);
+        using var frame = new MagickImage(MagickColors.Red, 60, 10);
+
+        GridMosaicRenderer.ApplyGridLayer(frame, layer, 30, grid.Style);
+
+        GifTestHelper.AssertColor((0, 255, 0), frame, 39, 5);
+        GifTestHelper.AssertColor((255, 0, 0), frame, 9, 5);
     }
 
     // Sum of every cell width plus every line width; must equal the span with no gaps left over.

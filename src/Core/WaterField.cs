@@ -107,10 +107,10 @@ namespace GifProcessorApp
             double s = Surface(perp, te, fillFrac, axisLen, perpLen, p);
             switch (p.Direction)
             {
-                case WaterDirection.Up: return axisPos > s;     // water at the bottom
+                case WaterDirection.Up: return axisPos >= s;    // water at the bottom
                 case WaterDirection.Down: return axisPos < s;   // water at the top
                 case WaterDirection.Left: return axisPos < s;   // water at the left
-                default: return axisPos > s;                    // Right: water at the right
+                default: return axisPos >= s;                   // Right: water at the right
             }
         }
 

@@ -162,6 +162,12 @@
   <data name="Status_Saving" xml:space="preserve">
     <value>保存しています...</value>
   </data>
+  <data name="Status_SplittingPart" xml:space="preserve">
+    <value>パート {0}/{1} を分割中 - フレーム {2}/{3}</value>
+  </data>
+  <data name="Status_PartSaved" xml:space="preserve">
+    <value>パート {0}/{1} を保存しました</value>
+  </data>
   <data name="Status_CoalescingFrames" xml:space="preserve">
     <value>フレームを結合しています...</value>
   </data>
@@ -186,14 +192,11 @@
   <data name="Status_RestoringTailBytes" xml:space="preserve">
     <value>テールバイト復元中...</value>
   </data>
-  <data name="Status_ResizingGif" xml:space="preserve">
-    <value>GIF #{0}を{1}px幅にサイズ変更中...</value>
+  <data name="Status_RestoringTailBytesProgress" xml:space="preserve">
+    <value>テールバイト復元中 {0}/{1}：{2}</value>
   </data>
-  <data name="Status_ResizingGifFrame" xml:space="preserve">
-    <value>GIF #{0} - フレーム{1}/{2}をサイズ変更中...</value>
-  </data>
-  <data name="Status_SynchronizingGif" xml:space="preserve">
-    <value>GIF #{0}の持続時間を同期中...</value>
+  <data name="Status_ModifyingTailBytesProgress" xml:space="preserve">
+    <value>テールバイト変更中 {0}/{1}：{2}</value>
   </data>
   <data name="Status_MappingSharedPalette" xml:space="preserve">
     <value>共有パレットにマッピング中...</value>
@@ -228,14 +231,8 @@
   <data name="Title_FileProcessingError" xml:space="preserve">
     <value>ファイル処理エラー</value>
   </data>
-  <data name="Title_InvalidColorType" xml:space="preserve">
-    <value>無効な色タイプ</value>
-  </data>
   <data name="Message_ProcessingComplete" xml:space="preserve">
     <value>処理が完了しました！</value>
-  </data>
-  <data name="Message_PaletteProcessingComplete" xml:space="preserve">
-    <value>パレット処理が完了しました！</value>
   </data>
   <data name="Message_FiveGifMergeComplete" xml:space="preserve">
     <value>5つのGIFファイルが正常に結合され、5つの部分に分割されました！</value>
@@ -247,14 +244,12 @@
   <data name="Message_GifFileCount" xml:space="preserve">
     <value>2～5 個のGIFファイルを選択してください。</value>
   </data>
-  <data name="Message_AnalyzingGifs" xml:space="preserve">
-    <value>GIFファイルを分析中...</value>
-  </data>
   <data name="Message_MergingGifs" xml:space="preserve">
     <value>GIFファイルをマージしています...</value>
   </data>
   <data name="Message_ResizeComplete" xml:space="preserve">
-    <value>GIF のリサイズが正常に完了しました！\n保存名: {0}</value>
+    <value>GIF のリサイズが正常に完了しました！
+保存名: {0}</value>
   </data>
   <data name="Message_OverlayComplete" xml:space="preserve">
     <value>オーバーレイが完了しました。</value>
@@ -269,9 +264,6 @@
   </data>
   <data name="Error_UnsupportedWidth" xml:space="preserve">
     <value>サポートされていないGIF幅：{0}ピクセル。このツールは{1}ピクセルまたは{2}ピクセル幅のGIFファイルのみサポートしています。</value>
-  </data>
-  <data name="Error_PaletteRange" xml:space="preserve">
-    <value>パレットサイズは32から256の間である必要があります。</value>
   </data>
   <data name="Error_Occurred" xml:space="preserve">
     <value>エラーが発生しました：{0}</value>
@@ -289,16 +281,17 @@
     <value>GIF ファイルを選択してください。</value>
   </data>
   <data name="Error_StartupFailed" xml:space="preserve">
-    <value>起動に失敗しました：{0}\n\nスタックトレース：{1}</value>
+    <value>起動に失敗しました：{0}
+
+スタックトレース：{1}</value>
   </data>
   <data name="Error_InitializationFailed" xml:space="preserve">
     <value>初期化に失敗しました：{0}</value>
   </data>
   <data name="Error_UnhandledException" xml:space="preserve">
-    <value>未処理の例外が発生しました：{0}\n\nスタックトレース：{1}</value>
-  </data>
-  <data name="Error_InvalidColorType" xml:space="preserve">
-    <value>GIF #{0} ({1}) はパレットベースの色 (8ビット) でなければなりません。\n現在の色タイプ: {2}</value>
+    <value>未処理の例外が発生しました：{0}
+
+スタックトレース：{1}</value>
   </data>
   <data name="Error_CacheResourcesExhausted" xml:space="preserve">
     <value>キャッシュリソースが不足しています。画像サイズを小さくするか、メモリ/ディスクの制限を増やしてください。</value>
@@ -349,7 +342,7 @@
     <value>FFMPEG：アニメーションGIFを反転</value>
   </data>
   <data name="Button_ScrollStaticImage" xml:space="preserve">
-    <value>静止画像スクロール</value>
+    <value>画像／GIFをスクロール</value>
   </data>
   <data name="Button_ScrollAnimatedGif" xml:space="preserve">
     <value>アニメーションGIFをスクロール</value>
@@ -603,26 +596,11 @@
   <data name="Status_ValidatingProcessing" xml:space="preserve">
     <value>処理を検証中...</value>
   </data>
-  <data name="Status_SynchronizingDurations" xml:space="preserve">
-    <value>アニメーション持続時間を同期中...</value>
-  </data>
-  <data name="Status_ShortestDuration" xml:space="preserve">
-    <value>最短持続時間：{0:F1}秒 (GIF #{1})</value>
-  </data>
-  <data name="Status_MergingHorizontally" xml:space="preserve">
-    <value>GIFを766px幅に水平マージ中...</value>
-  </data>
   <data name="MergeFiveGif_Success" xml:space="preserve">
     <value>5つのGIFの結合と分割が正常に完了しました！</value>
   </data>
   <data name="MergeFiveGif_Error" xml:space="preserve">
     <value>処理中にエラーが発生しました。</value>
-  </data>
-  <data name="Status_ProcessingPalette" xml:space="preserve">
-    <value>パレット処理中...</value>
-  </data>
-  <data name="Status_ProcessingPartPalette" xml:space="preserve">
-    <value>パート{0}のパレット、フレーム{1}を処理しています...</value>
   </data>
   <data name="FileDialog_SelectGifToReverse" xml:space="preserve">
     <value>反転するGIFファイルを選択</value>
@@ -658,13 +636,25 @@
     <value>gifsicle最適化を有効にする</value>
   </data>
   <data name="Label_GifsicleNotice" xml:space="preserve">
-    <value>注意：gifsicle.exe を同梱しています（見つからない場合は「システム PATH」を使用）</value>
+    <value>注意：gifsicle.exe を同梱（ない場合は「システム PATH」を使用）</value>
   </data>
   <data name="Label_GifsicleMinKB" xml:space="preserve">
     <value>最小サイズ (KB)：</value>
   </data>
   <data name="Label_GifsicleTimeout" xml:space="preserve">
     <value>タイムアウト（秒）：</value>
+  </data>
+  <data name="Label_Lossy" xml:space="preserve">
+    <value>非可逆：</value>
+  </data>
+  <data name="Label_Palette" xml:space="preserve">
+    <value>パレット：</value>
+  </data>
+  <data name="Label_Optimize" xml:space="preserve">
+    <value>最適化：</value>
+  </data>
+  <data name="Group_Dither" xml:space="preserve">
+    <value>ディザ</value>
   </data>
   <data name="Button_GifsicleSingle" xml:space="preserve">
     <value>単一 GIF に gifsicle 実行</value>
@@ -689,6 +679,18 @@
   </data>
   <data name="Status_AutoFitAlreadyUnder" xml:space="preserve">
     <value>すでに ≤ {0} KB、スキップ</value>
+  </data>
+  <data name="Status_AutoFitKeptOriginal" xml:space="preserve">
+    <value>{0} KB より小さくできないため、元のファイルを維持しました</value>
+  </data>
+  <data name="AutoFit_ReportAlreadyUnder" xml:space="preserve">
+    <value>{0} KB（すでに ≤ {1} KB）</value>
+  </data>
+  <data name="AutoFit_ReportDone" xml:space="preserve">
+    <value>{0} → {1} KB（色 {2}、lossy {3}）</value>
+  </data>
+  <data name="AutoFit_ReportOverTarget" xml:space="preserve">
+    <value>{0} → {1} KB — 目標超過（色 {2}、lossy {3}）</value>
   </data>
   <data name="Status_GifsicleSkippedBelowThreshold" xml:space="preserve">
     <value>gifsicle をスキップ（{0} KB 未満）</value>
@@ -732,23 +734,11 @@
   <data name="MergeDialog_CannotCreateDir" xml:space="preserve">
     <value>出力ディレクトリを作成できません：</value>
   </data>
-  <data name="MergeDialog_TailByteFlipError" xml:space="preserve">
-    <value>ソースファイルの GIF 終端バイトを変更できません（読み取り専用か使用中の可能性があります）。結合を中止し、すでに変更したファイルは復元しました。
-
-詳細：{0}</value>
-  </data>
-  <data name="MergeDialog_TailFilesModifiedOnError" xml:space="preserve">
-    <value>結合は完了しませんでした。次のソースファイルの Steam 終端バイト（0x21）は処理のため一時的に 0x3B に変更され、復元されました：
-
-{0}</value>
-  </data>
-  <data name="MergeDialog_TailRestoreWarning" xml:space="preserve">
-    <value>警告：次のファイルの Steam 終端バイト（0x21）を復元できず、0x3B のままです：
-
-{0}</value>
-  </data>
   <data name="MergeDialog_SelectGifFiles" xml:space="preserve">
     <value>結合する GIF ファイルを選択</value>
+  </data>
+  <data name="MergeDialog_GifFiles" xml:space="preserve">
+    <value>GIFファイル（2～5個）：</value>
   </data>
   <data name="MergeDialog_SaveMergedGif" xml:space="preserve">
     <value>マージした GIF を別名で保存…</value>
@@ -885,6 +875,9 @@ FFmpeg をインストールするには:
   <data name="Mp4ToGif_Error_Unexpected" xml:space="preserve">
     <value>MP4 から GIF への変換中に予期しないエラーが発生しました。</value>
   </data>
+  <data name="Mp4ToGif_Error_StartPastEnd" xml:space="preserve">
+    <value>開始時間（{0:g}）が動画の終わり（{1:g}）を過ぎています。</value>
+  </data>
   <data name="Mp4ToGif_Error_DetailsSaved" xml:space="preserve">
     <value>
 
@@ -895,9 +888,6 @@ FFmpeg の詳細出力が次に保存されました: {0}</value>
 
 FFmpeg 出力（切り捨て）:
 {0}</value>
-  </data>
-  <data name="Warning_FPS_Mismatch" xml:space="preserve">
-    <value>警告：選択されたGIFファイルのフレームレート（FPS）が異なります。処理は続行されますが、アニメーションのタイミングに影響する可能性があります。</value>
   </data>
   <data name="Mp4ToGif_ErrorMessageDetails" xml:space="preserve">
     <value>{0}
@@ -954,6 +944,13 @@ FFmpeg 出力（切り捨て）:
   <data name="ScrollDialog_OutputRequired" xml:space="preserve">
     <value>出力ファイルを指定してください。</value>
   </data>
+  <data name="Dialog_OutputIsInput" xml:space="preserve">
+    <value>出力ファイルが入力ファイルと同じです。別の出力名を指定してください。</value>
+  </data>
+  <data name="Dialog_ConfirmOverwrite" xml:space="preserve">
+    <value>ファイルは既に存在します。上書きしますか？
+{0}</value>
+  </data>
   <data name="ScrollDialog_DirRight" xml:space="preserve">
     <value>右</value>
   </data>
@@ -987,6 +984,9 @@ FFmpeg 出力（切り捨て）:
   <data name="ConcatenateDialog_GifFiles" xml:space="preserve">
     <value>GIFファイル（2つ以上）：</value>
   </data>
+  <data name="ConcatenateDialog_SelectGifFiles" xml:space="preserve">
+    <value>結合する GIF ファイルを選択</value>
+  </data>
   <data name="ConcatenateDialog_FpsSettings" xml:space="preserve">
     <value>FPS設定</value>
   </data>
@@ -1003,7 +1003,7 @@ FFmpeg 出力（切り捨て）:
     <value>カスタムFPS：</value>
   </data>
   <data name="ConcatenateDialog_PaletteAutoMerge" xml:space="preserve">
-    <value>動結合</value>
+    <value>自動結合</value>
   </data>
   <data name="ConcatenateDialog_PaletteUseReference" xml:space="preserve">
     <value>参照GIFを使用：</value>
@@ -1032,6 +1032,9 @@ FFmpeg 出力（切り捨て）:
   </data>
   <data name="ConcatenateDialog_OutputFile" xml:space="preserve">
     <value>出力GIFファイル：</value>
+  </data>
+  <data name="ConcatenateDialog_SaveOutput" xml:space="preserve">
+    <value>結合した GIF を保存...</value>
   </data>
   <data name="ConcatenateDialog_AddFiles" xml:space="preserve">
     <value>ファイルを追加...</value>
@@ -1443,9 +1446,6 @@ FFmpeg 出力（切り捨て）:
   </data>
   <data name="WaterDialog_Wobble" xml:space="preserve">
     <value>水面の揺れ</value>
-  </data>
-  <data name="WaterDialog_BubbleCount" xml:space="preserve">
-    <value>泡の数</value>
   </data>
   <data name="WaterDialog_BubbleSize" xml:space="preserve">
     <value>泡の大きさ</value>

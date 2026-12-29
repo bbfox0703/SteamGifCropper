@@ -73,6 +73,7 @@ namespace GifProcessorApp
             cmbGifPlayMode.SelectedIndexChanged += (s, e) => UpdateStartEnabled();
             UpdateUIText();
             UpdateStartEnabled();
+            DialogLayout.FitLabels(this, new Control[] { lblHold, numHold }, new Control[] { lblGifPlayMode, cmbGifPlayMode, lblStart, numStart });
             ApplyTheme();
         }
 
@@ -257,7 +258,7 @@ namespace GifProcessorApp
             };
             if (sfd.ShowDialog() == DialogResult.OK)
             {
-                txtOutputPath.Text = sfd.FileName;
+                DialogHelpers.SetConfirmedOutput(txtOutputPath, sfd.FileName);
             }
         }
 
@@ -273,6 +274,7 @@ namespace GifProcessorApp
                 MessageBox.Show(this, Resources.ScrollDialog_OutputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            if (!DialogHelpers.ConfirmOutput(this, txtOutputPath, txtInputPath.Text)) return;
             InputFilePath = txtInputPath.Text;
             OutputFilePath = txtOutputPath.Text;
             DurationSeconds = (double)numDuration.Value;

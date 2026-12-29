@@ -70,4 +70,33 @@ public class RainFieldTests
         Assert.False(RainField.AnyRainActive(6.0, 6.0, true, 2.0));
         Assert.True(RainField.AnyRainActive(3.0, 6.0, true, 2.0));
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1200)]
+    [InlineData(-1200)]
+    public void Streaks_OnlyWrapOnceFullyOffCanvas(double windX)
+    {
+        const int w = 200, h = 100;
+        const double dt = 0.001;
+        var p = new RainParams { Count = 100, FallSpeed = 300, WindX = windX, StreakLength = 80, Seed = 5 };
+        int wraps = 0;
+        for (int i = 0; i < 1000; i++)
+        {
+            var before = RainField.Streaks(i * dt, w, h, p);
+            var after = RainField.Streaks((i + 1) * dt, w, h, p);
+            for (int d = 0; d < before.Length; d++)
+            {
+                if (Math.Abs(after[d].X0 - before[d].X0) < 5 && Math.Abs(after[d].Y0 - before[d].Y0) < 5) continue;
+                wraps++;
+                foreach (var s in new[] { before[d], after[d] })
+                {
+                    bool offCanvas = Math.Max(s.X0, s.X1) < 3 || Math.Min(s.X0, s.X1) > w - 3
+                        || Math.Max(s.Y0, s.Y1) < 3 || Math.Min(s.Y0, s.Y1) > h - 3;
+                    Assert.True(offCanvas, $"streak {d} jumped while visible: ({s.X0:F1},{s.Y0:F1})-({s.X1:F1},{s.Y1:F1})");
+                }
+            }
+        }
+        Assert.True(wraps > 0);
+    }
 }

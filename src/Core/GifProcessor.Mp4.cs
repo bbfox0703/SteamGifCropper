@@ -1,18 +1,11 @@
 using FFMpegCore;
 using FFMpegCore.Exceptions;
 using FFMpegCore.Pipes;
-using ImageMagick;
-using ImageMagick.Drawing;
 using SteamGifCropper;
 using SteamGifCropper.Properties;
 using System;
-using System.Collections.Generic;
-using System.Configuration;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -40,194 +33,186 @@ namespace GifProcessorApp
                 return;
             }
 
-            // Show MP4 to GIF conversion dialog
-            using (var conversionDialog = new Mp4ToGifDialog())
+            using (var dialog = new Mp4ToGifDialog())
             {
-                if (conversionDialog.ShowDialog() != DialogResult.OK)
-                    return;
+                if (dialog.ShowDialog() != DialogResult.OK) return;
 
-                // Get conversion parameters
-                var inputPath = conversionDialog.InputFilePath;
-                var outputPath = conversionDialog.OutputFilePath;
-                var startTime = conversionDialog.StartTime;
-                var duration = conversionDialog.Duration;
-                var targetFramerate = (int)mainForm.numUpDownFramerate.Value;
-
-                mainForm.Enabled = false;
-                try
-                {
-                    mainForm.pBarTaskStatus.Visible = true;
-                    SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
-                    
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_ConvertingVideo);
-                    SetProgressBar(mainForm.pBarTaskStatus, 0, 100);
-
-                    // Drive the bar from FFmpeg's real transcode progress (no more fake delays).
-                    await ProcessWithOptimizedCpu(inputPath, outputPath, startTime, duration, targetFramerate,
-                        p =>
-                        {
-                            SetProgressBar(mainForm.pBarTaskStatus, p, 100);
-                            SetStatusText(mainForm, $"{SteamGifCropper.Properties.Resources.Status_ConvertingVideo} ({p}%)");
-                        });
-
-                    SetProgressBar(mainForm.pBarTaskStatus, 100, mainForm.pBarTaskStatus.Maximum);
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Mp4ToGif_Success);
-                    
-                    WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
-                                  string.Format(SteamGifCropper.Properties.Resources.Mp4ToGif_SuccessMessage, Path.GetFileName(outputPath)),
-                                  SteamGifCropper.Properties.Resources.Title_Success, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                catch (Exception ex)
-                {
-                    string detailedError = ex.ToString();
-                    string userFriendlyMessage;
-
-                    // Capture detailed FFmpeg output if available
-                    string ffmpegOutput = null;
-                    string logFilePath = null;
-                    if (ex is FFMpegException ffmpegException && !string.IsNullOrWhiteSpace(ffmpegException.FFMpegErrorOutput))
-                    {
-                        ffmpegOutput = ffmpegException.FFMpegErrorOutput;
-                        try
-                        {
-                            string logDirectory = Path.GetDirectoryName(outputPath);
-                            if (string.IsNullOrEmpty(logDirectory) || !Directory.Exists(logDirectory))
-                                logDirectory = Path.GetTempPath();
-
-                            logFilePath = Path.Combine(logDirectory, "ffmpeg_error.log");
-                            File.WriteAllText(logFilePath, ffmpegOutput);
-                        }
-                        catch
-                        {
-                            // Ignore logging failures
-                        }
-                    }
-
-                    if (ex.Message.Contains("No such file or directory") || ex.Message.Contains("not found"))
-                    {
-                        userFriendlyMessage = SteamGifCropper.Properties.Resources.Mp4ToGif_Error_FFmpegNotFound;
-                    }
-                    else if (ex.Message.Contains("Invalid data found") || ex.Message.Contains("moov atom not found"))
-                    {
-                        userFriendlyMessage = SteamGifCropper.Properties.Resources.Mp4ToGif_Error_CorruptedInput;
-                    }
-                    else if (ex.Message.Contains("Permission denied") || ex.Message.Contains("Access is denied"))
-                    {
-                        userFriendlyMessage = SteamGifCropper.Properties.Resources.Mp4ToGif_Error_PermissionDenied;
-                    }
-                    else
-                    {
-                        userFriendlyMessage = SteamGifCropper.Properties.Resources.Mp4ToGif_Error_Unexpected;
-                    }
-
-                    // Append FFmpeg stderr details
-                    if (!string.IsNullOrEmpty(ffmpegOutput))
-                    {
-                        if (!string.IsNullOrEmpty(logFilePath))
-                        {
-                            userFriendlyMessage += string.Format(SteamGifCropper.Properties.Resources.Mp4ToGif_Error_DetailsSaved, logFilePath);
-                        }
-                        else
-                        {
-                            string truncated = ffmpegOutput.Length > 500 ? ffmpegOutput.Substring(0, 500) + "..." : ffmpegOutput;
-                            userFriendlyMessage += string.Format(SteamGifCropper.Properties.Resources.Mp4ToGif_Error_FFmpegOutputTruncated, truncated);
-                        }
-                    }
-
-                    WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
-                                                  string.Format(SteamGifCropper.Properties.Resources.Mp4ToGif_ErrorMessageDetails,
-                                                  userFriendlyMessage, inputPath, outputPath, startTime, duration, ex.Message),
-                                  SteamGifCropper.Properties.Resources.Title_Mp4ToGifError, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                finally
-                {
-                    mainForm.Enabled = true;
-                    SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
-                    //mainForm.pBarTaskStatus.Visible = false;
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Ready);
-                }
+                await ConvertMp4ToGif(mainForm, dialog.InputFilePath, dialog.OutputFilePath, dialog.StartTime, dialog.Duration);
             }
         }
 
-        private static bool IsFFmpegAvailable()
+        internal static async Task ConvertMp4ToGif(GifToolMainForm mainForm, string inputPath, string outputPath,
+            TimeSpan startTime, TimeSpan duration)
         {
-            var (isAvailable, _, _, _) = GetFFmpegDiagnostics();
-            return isAvailable;
-        }
-
-        private static async Task ProcessWithOptimizedCpu(string inputPath, string outputPath, TimeSpan startTime, TimeSpan duration, int targetFramerate = 25, Action<int> onProgress = null)
-        {
-            // Total length the bar maps against: the requested segment, or the whole clip when no duration.
-            TimeSpan total = await ResolveTotalDuration(inputPath, duration);
-
-            // Use direct file input/output instead of pipes for better compatibility
+            int targetFramerate = (int)mainForm.numUpDownFramerate.Value;
+            mainForm.Enabled = false;
             try
             {
-                var token = CreateFfmpegCancellationToken();
-                var processor = FFMpegArguments
-                    .FromFileInput(inputPath)
-                    .OutputToFile(outputPath, true, options =>
+                mainForm.pBarTaskStatus.Visible = true;
+                SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
+                
+                SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_ConvertingVideo);
+                SetProgressBar(mainForm.pBarTaskStatus, 0, 100);
+
+                TimeSpan clipLength = await ProbeDuration(inputPath);
+                if (clipLength > TimeSpan.Zero && startTime >= clipLength)
+                {
+                    WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
+                        string.Format(SteamGifCropper.Properties.Resources.Mp4ToGif_Error_StartPastEnd, startTime, clipLength),
+                        SteamGifCropper.Properties.Resources.Title_Mp4ToGifError, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                // Drive the bar from FFmpeg's real transcode progress (no more fake delays).
+                await ProcessWithOptimizedCpu(inputPath, outputPath, startTime, duration, clipLength, targetFramerate,
+                    p =>
                     {
-                        options.ForceFormat("gif");
+                        SetProgressBar(mainForm.pBarTaskStatus, p, 100);
+                        SetStatusText(mainForm, $"{SteamGifCropper.Properties.Resources.Status_ConvertingVideo} ({p}%)");
+                    });
 
-                        // Only apply seek if startTime is greater than 0
-                        if (startTime > TimeSpan.Zero)
-                        {
-                            options.Seek(startTime);
-                        }
+                SetProgressBar(mainForm.pBarTaskStatus, 100, mainForm.pBarTaskStatus.Maximum);
+                SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Mp4ToGif_Success);
+                
+                WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
+                              string.Format(SteamGifCropper.Properties.Resources.Mp4ToGif_SuccessMessage, Path.GetFileName(outputPath)),
+                              SteamGifCropper.Properties.Resources.Title_Success, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                string detailedError = ex.ToString();
+                string userFriendlyMessage;
 
-                        // Only apply duration if it's reasonable (not too short)
-                        if (duration > TimeSpan.FromSeconds(0.1))
-                        {
-                            options.WithDuration(duration);
-                        }
+                // Capture detailed FFmpeg output if available
+                string ffmpegOutput = null;
+                string logFilePath = null;
+                if (ex is FFMpegException ffmpegException && !string.IsNullOrWhiteSpace(ffmpegException.FFMpegErrorOutput))
+                {
+                    ffmpegOutput = ffmpegException.FFMpegErrorOutput;
+                    try
+                    {
+                        string logDirectory = Path.GetDirectoryName(outputPath);
+                        if (string.IsNullOrEmpty(logDirectory) || !Directory.Exists(logDirectory))
+                            logDirectory = Path.GetTempPath();
 
-                        options.WithFramerate(targetFramerate)
-                               .WithCustomArgument("-pix_fmt rgb8")
-                               .WithCustomArgument("-an");
-                        ApplyThreadLimit(options);
-                    })
-                    .CancellableThrough(token);
-                if (onProgress != null && total > TimeSpan.Zero)
+                        logFilePath = Path.Combine(logDirectory, "ffmpeg_error.log");
+                        File.WriteAllText(logFilePath, ffmpegOutput);
+                    }
+                    catch
+                    {
+                        // Ignore logging failures
+                    }
+                }
+
+                if (ex.Message.Contains("Invalid data found") || ex.Message.Contains("moov atom not found"))
+                {
+                    userFriendlyMessage = SteamGifCropper.Properties.Resources.Mp4ToGif_Error_CorruptedInput;
+                }
+                else if (ex.Message.Contains("No such file or directory") || ex.Message.Contains("not found"))
+                {
+                    userFriendlyMessage = SteamGifCropper.Properties.Resources.Mp4ToGif_Error_FFmpegNotFound;
+                }
+                else if (ex.Message.Contains("Permission denied") || ex.Message.Contains("Access is denied"))
+                {
+                    userFriendlyMessage = SteamGifCropper.Properties.Resources.Mp4ToGif_Error_PermissionDenied;
+                }
+                else
+                {
+                    userFriendlyMessage = SteamGifCropper.Properties.Resources.Mp4ToGif_Error_Unexpected;
+                }
+
+                // Append FFmpeg stderr details
+                if (!string.IsNullOrEmpty(ffmpegOutput))
+                {
+                    if (!string.IsNullOrEmpty(logFilePath))
+                    {
+                        userFriendlyMessage += string.Format(SteamGifCropper.Properties.Resources.Mp4ToGif_Error_DetailsSaved, logFilePath);
+                    }
+                    else
+                    {
+                        string truncated = ffmpegOutput.Length > 500 ? ffmpegOutput.Substring(0, 500) + "..." : ffmpegOutput;
+                        userFriendlyMessage += string.Format(SteamGifCropper.Properties.Resources.Mp4ToGif_Error_FFmpegOutputTruncated, truncated);
+                    }
+                }
+
+                WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
+                                              string.Format(SteamGifCropper.Properties.Resources.Mp4ToGif_ErrorMessageDetails,
+                                              userFriendlyMessage, inputPath, outputPath, startTime, duration, ex.Message),
+                              SteamGifCropper.Properties.Resources.Title_Mp4ToGifError, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                mainForm.Enabled = true;
+                SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
+                //mainForm.pBarTaskStatus.Visible = false;
+                SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Ready);
+            }
+        }
+
+        private static async Task ProcessWithOptimizedCpu(string inputPath, string outputPath, TimeSpan startTime,
+            TimeSpan duration, TimeSpan clipLength, int targetFramerate, Action<int> onProgress)
+        {
+            // Length the bar maps against: the requested segment, or everything after the start time.
+            // Zero (unknown) leaves the bar alone rather than faking progress.
+            TimeSpan total = duration > MinSegment ? duration : clipLength - startTime;
+
+            async Task Run(bool seekInput)
+            {
+                var processor = BuildMp4ToGifArguments(inputPath, outputPath, startTime, duration, targetFramerate, seekInput);
+                if (total > TimeSpan.Zero)
                 {
                     processor = processor.NotifyOnProgress(p => onProgress((int)p), total);
                 }
-                await processor.ProcessAsynchronously();
+                await RunFfmpeg(processor, CreateFfmpegCancellationToken());
+            }
+
+            try
+            {
+                await Run(seekInput: false);
             }
             catch (FFMpegException ex) when (ex.FFMpegErrorOutput?.Contains("partial file") == true ||
                                            ex.FFMpegErrorOutput?.Contains("Invalid argument") == true ||
                                            ex.FFMpegErrorOutput?.Contains("Error during demuxing") == true)
             {
-                // Retry without seek and duration parameters if file reading fails
-                // This handles cases where the video file format or codec has issues with seeking
-                // Create a new CancellationToken for the retry attempt
-                var retryToken = CreateFfmpegCancellationToken();
-                var processor = FFMpegArguments
-                    .FromFileInput(inputPath)
-                    .OutputToFile(outputPath, true, options =>
-                    {
-                        options.ForceFormat("gif")
-                               .WithFramerate(targetFramerate)
-                               .WithCustomArgument("-pix_fmt rgb8")
-                               .WithCustomArgument("-an")
-                               .WithCustomArgument("-avoid_negative_ts make_zero"); // Handle timing issues
-                        ApplyThreadLimit(options);
-                    })
-                    .CancellableThrough(retryToken);
-                if (onProgress != null && total > TimeSpan.Zero)
-                {
-                    processor = processor.NotifyOnProgress(p => onProgress((int)p), total);
-                }
-                await processor.ProcessAsynchronously();
+                // Some files only decode reliably when FFmpeg seeks in the input instead of the output.
+                await Run(seekInput: true);
             }
         }
 
-        // The duration the progress bar maps against: the requested segment if set, else the clip length
-        // from FFProbe (TimeSpan.Zero if it can't be determined — progress is then skipped, not faked).
-        private static async Task<TimeSpan> ResolveTotalDuration(string inputPath, TimeSpan duration)
+        // Shorter requested durations are treated as "no duration": convert to the end of the video.
+        private static readonly TimeSpan MinSegment = TimeSpan.FromSeconds(0.1);
+
+        // The requested segment is cut from the decoded output or, with seekInput, while reading the input.
+        internal static FFMpegArgumentProcessor BuildMp4ToGifArguments(string inputPath, string outputPath,
+            TimeSpan startTime, TimeSpan duration, int targetFramerate, bool seekInput)
         {
-            if (duration > TimeSpan.FromSeconds(0.1)) return duration;
-            try { var info = await FFProbe.AnalyseAsync(inputPath); return info.Duration; }
+            void SelectSegment(FFMpegArgumentOptions options)
+            {
+                if (startTime > TimeSpan.Zero) options.Seek(startTime);
+                if (duration > MinSegment) options.WithDuration(duration);
+            }
+
+            return FFMpegArguments
+                .FromFileInput(inputPath, true, options =>
+                {
+                    if (seekInput) SelectSegment(options);
+                })
+                .OutputToFile(outputPath, true, options =>
+                {
+                    options.ForceFormat("gif");
+                    if (!seekInput) SelectSegment(options);
+                    options.WithFramerate(targetFramerate)
+                           .WithCustomArgument("-pix_fmt rgb8")
+                           .WithCustomArgument("-an");
+                    if (seekInput) options.WithCustomArgument("-avoid_negative_ts make_zero"); // Handle timing issues
+                    ApplyThreadLimit(options);
+                });
+        }
+
+        // Clip length from FFProbe, or zero if it cannot be determined.
+        private static async Task<TimeSpan> ProbeDuration(string inputPath)
+        {
+            try { return (await FFProbe.AnalyseAsync(inputPath)).Duration; }
             catch { return TimeSpan.Zero; }
         }
 
@@ -294,6 +279,21 @@ namespace GifProcessorApp
             }
         }
 
+        // One palette for the whole animation: a palette taken from a single frame would ruin the other scenes.
+        // The constant frame rate comes first because `reverse` keeps the timestamps in their original order,
+        // which would give every picture the display time of its mirror image.
+        internal static string ReverseFilter(int fps) =>
+            $"[0:v]fps={fps},reverse,split[s0][s1];[s0]palettegen=stats_mode=full[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3";
+
+        internal static void ReverseWithMagick(GifToolMainForm mainForm, string inputFilePath, string outputFilePath)
+        {
+            using var collection = LoadCoalesceWithProgress(mainForm, inputFilePath);
+            uint iterations = collection[0].AnimationIterations; // the loop count lives on the first frame
+            collection.Reverse();
+            collection[0].AnimationIterations = iterations;
+            OptimizeAndWriteWithProgress(mainForm, collection, outputFilePath);
+        }
+
         public static async Task ReverseGif(GifToolMainForm mainForm)
         {
             using (var openFileDialog = new OpenFileDialog
@@ -321,133 +321,75 @@ namespace GifProcessorApp
                     outputFilePath = saveFileDialog.FileName;
                 }
 
-                SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_ReversingGif ?? "Reversing GIF...");
-                mainForm.pBarTaskStatus.Visible = true;
-                SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
-
-                mainForm.Enabled = false;
-                try
-                {
-                    // Check FFmpeg availability
-                    var (isAvailable, ffmpegPath, version, error) = GetFFmpegDiagnostics();
-                    if (!isAvailable)
-                    {
-                        throw new InvalidOperationException($"FFmpeg not available: {error}");
-                    }
-
-                    // Get target framerate from main form
-                    int targetFramerate = (int)mainForm.numUpDownFramerate.Value;
-
-                    SetProgressBar(mainForm.pBarTaskStatus, 25, mainForm.pBarTaskStatus.Maximum);
-                    await Task.Delay(1);
-
-                    // Use FFMpegCore to reverse the GIF
-                    var inputAnalysis = await FFProbe.AnalyseAsync(inputFilePath);
-                    var totalDuration = inputAnalysis.Duration;
-
-                    SetProgressBar(mainForm.pBarTaskStatus, 50, mainForm.pBarTaskStatus.Maximum);
-                    await Task.Delay(1);
-                    // Reverse GIF directly with palettegen + paletteuse using streaming to limit memory usage
-                    SetProgressBar(mainForm.pBarTaskStatus, 75, mainForm.pBarTaskStatus.Maximum);
-                    await using var reverseInput = File.OpenRead(inputFilePath);
-                    await using var reverseOutput = File.Open(outputFilePath, FileMode.Create, FileAccess.Write);
-                    var token = CreateFfmpegCancellationToken();
-                    var reverseProcessor = FFMpegArguments
-                        .FromPipeInput(new StreamPipeSource(reverseInput))
-                        .OutputToPipe(new StreamPipeSink(reverseOutput), options =>
-                            {
-                                options.ForceFormat("gif")
-                                       .WithCustomArgument(
-                                           @"-filter_complex ""[0:v]reverse,split[s0][s1];[s0]palettegen=stats_mode=single[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3"""
-                                       )
-                                       .WithFramerate(targetFramerate);
-                                ApplyThreadLimit(options);
-                            })
-                        .CancellableThrough(token);
-                    if (totalDuration > TimeSpan.Zero)
-                    {
-                        // Drive the bar from FFmpeg's real reverse progress instead of fixed 25/50/75 jumps.
-                        reverseProcessor = reverseProcessor.NotifyOnProgress(
-                            p => SetProgressBar(mainForm.pBarTaskStatus, (int)p, 100), totalDuration);
-                    }
-                    await reverseProcessor.ProcessAsynchronously();
-
-                    SetProgressBar(mainForm.pBarTaskStatus, 100, mainForm.pBarTaskStatus.Maximum);
-                    await Task.Delay(1);
-
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_GifReversed ?? "GIF reversed successfully!");
-                    WindowsThemeManager.ShowThemeAwareMessageBox(
-                        mainForm,
-                        (SteamGifCropper.Properties.Resources.Message_GifReversedSuccess ?? "GIF reversed successfully!") + $"\n{outputFilePath}",
-                        SteamGifCropper.Properties.Resources.Title_Success ?? "Success",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
-                }
-                catch (Exception ex)
-                {
-                    // Fallback to ImageMagick if FFmpeg fails
-                    try
-                    {
-                        SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_FFmpegFallback);
-                        SetProgressBar(mainForm.pBarTaskStatus, 25, 100);
-
-                        // Get target framerate from main form (UI thread, before Task.Run)
-                        int fallbackFramerate = (int)mainForm.numUpDownFramerate.Value;
-
-                        await Task.Run(() =>
-                        {
-                            using (var collection = new MagickImageCollection(inputFilePath))
-                            {
-                                SetProgressBar(mainForm.pBarTaskStatus, 50, 100);
-
-                                // Reverse the frame order
-                                collection.Reverse();
-
-                                SetProgressBar(mainForm.pBarTaskStatus, 75, 100);
-
-                                // Apply framerate setting to all frames
-                                uint frameDelay = (uint)(100.0 / fallbackFramerate); // Convert fps to delay (in 1/100th seconds)
-                                foreach (var frame in collection)
-                                {
-                                    frame.AnimationDelay = frameDelay;
-                                }
-
-                                SetProgressBar(mainForm.pBarTaskStatus, 90, 100);
-
-                                collection.Write(outputFilePath);
-
-                                SetProgressBar(mainForm.pBarTaskStatus, 100, 100);
-                            }
-                        });
-
-                        SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_GifReversed ?? "GIF reversed successfully!");
-                        WindowsThemeManager.ShowThemeAwareMessageBox(
-                            mainForm,
-                            (SteamGifCropper.Properties.Resources.Message_GifReversedSuccess ?? "GIF reversed successfully!") + $"\n{outputFilePath}",
-                            SteamGifCropper.Properties.Resources.Title_Success ?? "Success",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Information);
-                    }
-                    catch (Exception fallbackEx)
-                    {
-                        SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Error ?? "Error");
-                        WindowsThemeManager.ShowThemeAwareMessageBox(
-                            mainForm,
-                            string.Format(SteamGifCropper.Properties.Resources.Error_GifReverseFailed ?? "Failed to reverse GIF: {0}", $"FFmpeg: {ex.Message}, ImageMagick: {fallbackEx.Message}"),
-                            SteamGifCropper.Properties.Resources.Title_Error ?? "Error",
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Error);
-                    }
-                }
-                finally
-                {
-                    mainForm.Enabled = true;
-                    SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
-                    //mainForm.pBarTaskStatus.Visible = false;
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Ready ?? "Ready");
-                }
+                await ReverseGif(mainForm, inputFilePath, outputFilePath);
             }
         }
 
+        internal static async Task ReverseGif(GifToolMainForm mainForm, string inputFilePath, string outputFilePath)
+        {
+            SetStatusText(mainForm, Resources.Status_ReversingGif);
+            mainForm.pBarTaskStatus.Visible = true;
+            SetProgressBar(mainForm.pBarTaskStatus, 0, 100);
+            mainForm.Enabled = false;
+            try
+            {
+                try
+                {
+                    await ReverseWithFfmpeg(mainForm, inputFilePath, outputFilePath, (int)mainForm.numUpDownFramerate.Value);
+                }
+                catch (Exception ex)
+                {
+                    SetStatusText(mainForm, Resources.Status_FFmpegFallback);
+                    try
+                    {
+                        await Task.Run(() => ReverseWithMagick(mainForm, inputFilePath, outputFilePath));
+                    }
+                    catch (Exception fallbackEx)
+                    {
+                        SetStatusText(mainForm, Resources.Status_Error);
+                        WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
+                            string.Format(Resources.Error_GifReverseFailed, $"FFmpeg: {ex.Message}, ImageMagick: {fallbackEx.Message}"),
+                            Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
+                }
+
+                SetProgressBar(mainForm.pBarTaskStatus, 100, 100);
+                SetStatusText(mainForm, Resources.Status_GifReversed);
+                WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
+                    Resources.Message_GifReversedSuccess + $"\n{outputFilePath}",
+                    Resources.Title_Success, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            finally
+            {
+                mainForm.Enabled = true;
+                SetProgressBar(mainForm.pBarTaskStatus, 0, 100);
+                SetStatusText(mainForm, Resources.Status_Ready);
+            }
+        }
+
+        private static async Task ReverseWithFfmpeg(GifToolMainForm mainForm, string inputFilePath, string outputFilePath,
+            int targetFramerate)
+        {
+            TimeSpan totalDuration = (await FFProbe.AnalyseAsync(inputFilePath)).Duration;
+
+            await using var input = File.OpenRead(inputFilePath);
+            await using var output = File.Open(outputFilePath, FileMode.Create, FileAccess.Write);
+            var processor = FFMpegArguments
+                .FromPipeInput(new StreamPipeSource(input))
+                .OutputToPipe(new StreamPipeSink(output), options =>
+                {
+                    options.ForceFormat("gif")
+                           .WithCustomArgument($"-filter_complex \"{ReverseFilter(targetFramerate)}\"")
+                           .WithFramerate(targetFramerate);
+                    ApplyThreadLimit(options);
+                });
+            if (totalDuration > TimeSpan.Zero)
+            {
+                processor = processor.NotifyOnProgress(
+                    p => SetProgressBar(mainForm.pBarTaskStatus, (int)p, 100), totalDuration);
+            }
+            await RunFfmpeg(processor, CreateFfmpegCancellationToken());
+        }
     }
 }

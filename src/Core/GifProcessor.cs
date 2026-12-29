@@ -29,7 +29,7 @@ namespace GifProcessorApp
         private static readonly int FfmpegTimeoutSeconds = GetAppSettingInt("FFmpeg.TimeoutSeconds", 300);
         private static readonly int FfmpegThreads = GetAppSettingInt("FFmpeg.Threads", 0);
 
-        private static bool IsValidCanvasWidth(uint width) => width == SupportedWidth1 || width == SupportedWidth2;
+        internal static bool IsValidCanvasWidth(uint width) => width == SupportedWidth1 || width == SupportedWidth2;
 
         private static void ShowUnsupportedWidthError(uint width)
         {
@@ -37,7 +37,7 @@ namespace GifProcessorApp
             WindowsThemeManager.ShowThemeAwareMessageBox(null, message, SteamGifCropper.Properties.Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
-        private static (int Start, int End)[] GetCropRanges(uint canvasWidth)
+        internal static (int Start, int End)[] GetCropRanges(uint canvasWidth)
         {
             return canvasWidth == SupportedWidth1 ? Ranges766 : Ranges774;
         }
@@ -55,7 +55,7 @@ namespace GifProcessorApp
         // ImageMagick memory limit (512 MB floor). width/height/frames only describe the output for the
         // message. Runs the prompt on the UI thread whether called from the UI thread or a background
         // Task. Returns true to proceed, false if the user cancels.
-        private static bool ConfirmLargeMemory(GifToolMainForm mainForm, double estMb, uint width, uint height, int frames)
+        internal static bool ConfirmLargeMemory(GifToolMainForm mainForm, double estMb, uint width, uint height, int frames)
         {
             double limitMb = ResourceLimits.Memory / (1024.0 * 1024.0);
             double thresholdMb = Math.Max(512.0, limitMb * 0.6);
@@ -103,6 +103,19 @@ namespace GifProcessorApp
             return FfmpegTimeoutSeconds > 0
                 ? new CancellationTokenSource(TimeSpan.FromSeconds(FfmpegTimeoutSeconds)).Token
                 : CancellationToken.None;
+        }
+
+        // Runs FFmpeg until it ends or `token` is cancelled. FFMpegCore loses a cancellation that arrives
+        // while it is still starting the process, so keep asking until the process has ended.
+        private static async Task RunFfmpeg(FFMpegArgumentProcessor processor, CancellationToken token)
+        {
+            Task run = processor.CancellableThrough(out Action cancel).ProcessAsynchronously();
+            while (await Task.WhenAny(run, Task.Delay(200)) != run)
+            {
+                if (token.IsCancellationRequested) cancel();
+            }
+            token.ThrowIfCancellationRequested(); // a cancelled run can still report success
+            await run;
         }
 
         private static void ApplyThreadLimit(FFMpegArgumentOptions options)
@@ -203,7 +216,7 @@ namespace GifProcessorApp
         {
             SetStatusText(mainForm, stageText);
             int n = collection?.Count ?? 0;
-            if (n <= 0) { action(); return; }
+            if (n <= 0 || mainForm == null) { action(); return; }
 
             var index = new System.Collections.Generic.Dictionary<IMagickImage<byte>, int>(n);
             for (int i = 0; i < n; i++) index[collection[i]] = i;
@@ -217,27 +230,102 @@ namespace GifProcessorApp
                 int overall = (int)((idx + frac) / n * 100.0);
                 if (overall < 0) overall = 0; else if (overall > 100) overall = 100;
                 long now = Environment.TickCount64;
-                if (overall == lastVal && now - lastTick < 50) return; // throttle
+                if (overall == lastVal || now - lastTick < 50) return; // throttle
                 lastVal = overall;
                 lastTick = now;
                 SetProgressBar(mainForm.pBarTaskStatus, overall, 100);
             };
 
-            foreach (var img in collection) img.Progress += handler;
+            // Every hooked frame costs a native-to-managed call per event, and Write raises millions of them,
+            // so hook about ten frames spread over the animation: enough to move the bar, cheap enough not
+            // to slow the save down.
+            int stride = Math.Max(1, (n + 9) / 10);
+            for (int i = 0; i < n; i += stride) collection[i].Progress += handler;
             try { action(); }
             finally { foreach (var img in collection) img.Progress -= handler; }
         }
 
-        // Load + coalesce a GIF/animation, with accurate stage labels for the decode + coalesce phases.
+        // The one way to load any source (GIF, WebP or still image). Beyond decode + coalesce it:
+        //  - accepts Steam-ready parts (0x21 trailer) by patching the trailer IN MEMORY, never on disk;
+        //  - gives every frame an alpha channel, so transparency operations work on opaque GIFs and
+        //    coalescing a cropped first frame does not fill the rest of the canvas with a solid colour;
+        //  - converts CMYK to sRGB and applies the EXIF orientation (GIF can store neither);
+        //  - normalises timing to centiseconds, with 0-delay frames at 10 cs as browsers play them.
+        // Caller owns the result.
+        internal static MagickImageCollection LoadCoalesced(string path)
+        {
+            var collection = ReadFrames(path);
+            try
+            {
+                CoalesceAndNormalize(collection, () => collection.Coalesce());
+                return collection;
+            }
+            catch
+            {
+                collection.Dispose();
+                throw;
+            }
+        }
+
+        private static MagickImageCollection ReadFrames(string path)
+        {
+            if (ReadLastByte(path) == SteamTrailer)
+            {
+                byte[] data = File.ReadAllBytes(path);
+                if (data.Length > 3 && data[0] == 'G' && data[1] == 'I' && data[2] == 'F')
+                {
+                    data[data.Length - 1] = GifTrailer;
+                    return new MagickImageCollection(data);
+                }
+            }
+            return new MagickImageCollection(path);
+        }
+
+        private static void CoalesceAndNormalize(MagickImageCollection collection, Action coalesce)
+        {
+            foreach (var frame in collection)
+            {
+                if (frame.ColorSpace == ColorSpace.CMYK) frame.ColorSpace = ColorSpace.sRGB;
+                frame.Alpha(AlphaOption.Set);
+            }
+
+            coalesce();
+
+            if (collection.Count == 1)
+            {
+                var still = collection[0];
+                still.AutoOrient();
+                still.Page = new MagickGeometry(0, 0, still.Width, still.Height);
+                return;
+            }
+
+            int[] delays = GifTiming.ToCentiseconds(collection
+                .Select(f => ((long)f.AnimationDelay, (int)f.AnimationTicksPerSecond)).ToArray());
+            for (int i = 0; i < delays.Length; i++)
+            {
+                collection[i].AnimationTicksPerSecond = 100;
+                collection[i].AnimationDelay = (uint)delays[i];
+            }
+        }
+
+        // LoadCoalesced with accurate stage labels for the decode + coalesce phases.
         // (Read creates the frames and Coalesce replaces them, so there is no stable per-frame object to
         // hook for a moving bar here — the labels show the work is happening.) Caller owns the result.
-        private static MagickImageCollection LoadCoalesceWithProgress(GifToolMainForm mainForm, string path)
+        internal static MagickImageCollection LoadCoalesceWithProgress(GifToolMainForm mainForm, string path)
         {
             SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Decoding);
-            var collection = new MagickImageCollection(path);
-            RunMagickWithProgress(mainForm, collection,
-                SteamGifCropper.Properties.Resources.Status_CoalescingFrames, () => collection.Coalesce());
-            return collection;
+            var collection = ReadFrames(path);
+            try
+            {
+                CoalesceAndNormalize(collection, () => RunMagickWithProgress(mainForm, collection,
+                    SteamGifCropper.Properties.Resources.Status_CoalescingFrames, () => collection.Coalesce()));
+                return collection;
+            }
+            catch
+            {
+                collection.Dispose();
+                throw;
+            }
         }
 
         // Optimize + write a result collection with both phases (and their progress) shown on the status bar.
@@ -245,6 +333,12 @@ namespace GifProcessorApp
         {
             RunMagickWithProgress(mainForm, collection,
                 SteamGifCropper.Properties.Resources.Status_Optimizing, () => collection.Optimize());
+            // On the first frame "restore to previous" means the same as "clear", but ImageMagick doesn't
+            // clear it, so the frame would stay visible when the file is loaded again.
+            if (collection[0].GifDisposeMethod == GifDisposeMethod.Previous)
+            {
+                collection[0].GifDisposeMethod = GifDisposeMethod.Background;
+            }
             RunMagickWithProgress(mainForm, collection,
                 SteamGifCropper.Properties.Resources.Status_Saving, () => collection.Write(path));
         }
@@ -262,14 +356,14 @@ namespace GifProcessorApp
                 frame.Resize(width, 0);
                 if (++i % 5 == 0 || i == n)
                 {
-                    SetProgressBar(mainForm.pBarTaskStatus, i * 100 / n, 100);
+                    SetProgressBar(mainForm?.pBarTaskStatus, i * 100 / n, 100);
                 }
             }
         }
 
         // Immutable snapshot of the gifsicle UI settings. Captured ONCE on the UI thread before any
         // Task.Run, so the background worker never touches the controls (which would throw cross-thread).
-        private struct GifsicleSnapshot
+        internal struct GifsicleSnapshot
         {
             public bool Enabled;
             public int Colors;
@@ -289,7 +383,7 @@ namespace GifProcessorApp
 
         // MUST be called on the UI thread. useOverride=true takes Enabled from enabledOverride instead
         // of chkGifsicle (used by ConcatenateGifs, which gates on its own settings flag).
-        private static GifsicleSnapshot CaptureGifsicleSnapshot(GifToolMainForm mainForm, bool enabledOverride, bool useOverride)
+        internal static GifsicleSnapshot CaptureGifsicleSnapshot(GifToolMainForm mainForm, bool enabledOverride, bool useOverride)
         {
             int kb = (int)mainForm.numUpDownGifsicleMinKB.Value;
             int targetKb = (int)mainForm.numUpDownTargetKB.Value;
@@ -310,12 +404,12 @@ namespace GifProcessorApp
             };
         }
 
-        private static GifsicleSnapshot CaptureGifsicleSnapshot(GifToolMainForm mainForm)
+        internal static GifsicleSnapshot CaptureGifsicleSnapshot(GifToolMainForm mainForm)
             => CaptureGifsicleSnapshot(mainForm, false, false);
 
         // Background-safe: reads no controls. Runs gifsicle only when enabled AND the file is strictly
         // larger than the configured KB threshold; otherwise reports a "skipped" status and returns.
-        private static async Task OptimizeWithGifsicleIfEnabled(GifToolMainForm mainForm, GifsicleSnapshot snapshot, string path, IProgress<int> progress = null)
+        internal static async Task OptimizeWithGifsicleIfEnabled(GifToolMainForm mainForm, GifsicleSnapshot snapshot, string path, IProgress<int> progress = null)
         {
             if (!snapshot.Enabled) return;
 
@@ -353,9 +447,14 @@ namespace GifProcessorApp
             };
             if (openFileDialog.ShowDialog() != DialogResult.OK) return;
 
-            string inputPath = openFileDialog.FileName;
+            await OptimizeSingleGif(mainForm, openFileDialog.FileName);
+        }
+
+        internal static async Task OptimizeSingleGif(GifToolMainForm mainForm, string inputPath)
+        {
             ImageInputValidator.ValidateGif(inputPath);
             string outputPath = GenerateOutputPath(inputPath, "_gifsicle");
+            bool steamReady = ReadLastByte(inputPath) == SteamTrailer;
 
             // Read panel settings on the UI thread.
             var options = new GifsicleWrapper.GifsicleOptions
@@ -385,6 +484,7 @@ namespace GifProcessorApp
                     SetStatusText(mainForm, $"{SteamGifCropper.Properties.Resources.Status_GifsicleOptimizing} ({p}%)");
                 });
                 await GifsicleWrapper.OptimizeGif(inputPath, outputPath, options, progress);
+                if (steamReady) ProcessTailByte(outputPath); // gifsicle always writes the standard trailer
 
                 SetProgressBar(mainForm.pBarTaskStatus, 100, 100);
                 SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Done);
@@ -437,7 +537,7 @@ namespace GifProcessorApp
         // Split-flow integration: auto-fit one freshly-written part in place to the snapshot target.
         // Parts already at/under target are left untouched. Runs before ModifyGifFile, which then
         // re-applies the Steam header/tail exactly as in the single-pass path.
-        private static async Task AutoFitFileInPlace(GifToolMainForm mainForm, GifsicleSnapshot gifsicle, string path, IProgress<int> progress = null)
+        internal static async Task AutoFitFileInPlace(GifToolMainForm mainForm, GifsicleSnapshot gifsicle, string path, IProgress<int> progress = null)
         {
             byte[] source = File.ReadAllBytes(path);
             if (source.LongLength <= gifsicle.TargetBytes)
@@ -454,11 +554,13 @@ namespace GifProcessorApp
             var result = await AutoFitBytes(source, gifsicle.TargetBytes, gifsicle.FitMaxAttempts,
                 gifsicle.OptimizeLevel, gifsicle.Dither, progress);
 
-            if (result.Data != null && result.Bytes < source.LongLength)
+            if (result.Bytes >= source.LongLength)
             {
-                File.WriteAllBytes(path, result.Data);
+                SetStatusText(mainForm, string.Format(Resources.Status_AutoFitKeptOriginal, source.LongLength / 1024));
+                return;
             }
 
+            File.WriteAllBytes(path, result.Data);
             SetStatusText(mainForm, string.Format(
                 result.TargetMet ? Resources.Status_AutoFitDone : Resources.Status_AutoFitOverTarget,
                 result.Bytes / 1024, result.Colors, result.Lossy));
@@ -478,39 +580,29 @@ namespace GifProcessorApp
             };
             if (openFileDialog.ShowDialog() != DialogResult.OK) return;
 
-            string[] files = openFileDialog.FileNames;
+            await AutoFitGifsToSize(mainForm, openFileDialog.FileNames);
+        }
 
+        internal static async Task AutoFitGifsToSize(GifToolMainForm mainForm, string[] files)
+        {
             // Read panel settings on the UI thread.
-            int targetKB = (int)mainForm.numUpDownTargetKB.Value;
-            long targetBytes = (long)targetKB * 1024L;
-            int maxAttempts = (int)mainForm.numUpDownFitAttempts.Value;
-            int optimize = (int)mainForm.numUpDownOptimize.Value;
-            int dither = mainForm.DitherMethod;
-            int timeout = (int)mainForm.numUpDownGifsicleTimeout.Value;
+            var settings = CaptureGifsicleSnapshot(mainForm);
 
             mainForm.Enabled = false;
             SetProgressVisible(mainForm, true);
             SetProgressRange(mainForm, 0, 100);
             SetProgressBar(mainForm.pBarTaskStatus, 0, 100);
-
-            var report = new System.Text.StringBuilder();
             try
             {
-                if (timeout > 0)
+                if (settings.TimeoutSeconds > 0)
                 {
-                    GifsicleWrapper.ProcessTimeout = TimeSpan.FromSeconds(timeout);
+                    GifsicleWrapper.ProcessTimeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);
                 }
 
+                var report = new System.Text.StringBuilder();
+                bool anyFailed = false;
                 for (int i = 0; i < files.Length; i++)
                 {
-                    string inputPath = files[i];
-                    ImageInputValidator.ValidateGif(inputPath);
-                    string outputPath = GenerateOutputPath(inputPath, "_fit");
-
-                    byte[] source = File.ReadAllBytes(inputPath);
-                    long origKB = source.LongLength / 1024;
-                    bool steamTail = source.Length > 0 && source[source.Length - 1] == 0x21;
-
                     int fileIndex = i;
                     int span = Math.Max(1, 100 / files.Length);
                     int basePct = fileIndex * span;
@@ -520,36 +612,25 @@ namespace GifProcessorApp
                         SetStatusText(mainForm, string.Format(Resources.Status_AutoFitProgress, fileIndex + 1, files.Length, p));
                     });
 
-                    if (source.LongLength <= targetBytes)
+                    string outcome;
+                    try
                     {
-                        File.WriteAllBytes(outputPath, source);
-                        report.AppendLine($"{Path.GetFileName(inputPath)}: {origKB} KB (already <= {targetKB} KB)");
-                        continue;
+                        outcome = await AutoFitToNewFile(files[i], settings, progress);
                     }
-
-                    var result = await AutoFitBytes(source, targetBytes, maxAttempts, optimize, dither, progress);
-                    byte[] outData = result.Data;
-                    if (steamTail && outData.Length > 0 && outData[outData.Length - 1] == 0x3B)
+                    catch (Exception ex)
                     {
-                        outData[outData.Length - 1] = 0x21; // preserve the Steam tail byte
+                        // One bad file must not cost the user the others, nor the report.
+                        outcome = ex.Message;
+                        anyFailed = true;
                     }
-                    File.WriteAllBytes(outputPath, outData);
-
-                    report.AppendLine($"{Path.GetFileName(inputPath)}: {origKB} -> {result.Bytes / 1024} KB " +
-                        $"(colors {result.Colors}, lossy {result.Lossy}){(result.TargetMet ? "" : "  ** still over target **")}");
+                    report.AppendLine($"{Path.GetFileName(files[i])}: {outcome}");
                 }
 
                 SetProgressBar(mainForm.pBarTaskStatus, 100, 100);
                 SetStatusText(mainForm, Resources.Status_Done);
                 WindowsThemeManager.ShowThemeAwareMessageBox(mainForm, report.ToString(),
-                    Resources.Title_Success, MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-            catch (Exception ex)
-            {
-                SetStatusText(mainForm, Resources.Status_Error);
-                WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
-                    string.Format(Resources.Error_Occurred, ex.Message),
-                    Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    anyFailed ? Resources.Title_FileProcessingError : Resources.Title_Success,
+                    MessageBoxButtons.OK, anyFailed ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
             }
             finally
             {
@@ -559,9 +640,37 @@ namespace GifProcessorApp
             }
         }
 
+        // Writes the fitted copy of one GIF and returns its line for the batch report.
+        private static async Task<string> AutoFitToNewFile(string inputPath, GifsicleSnapshot settings, IProgress<int> progress)
+        {
+            ImageInputValidator.ValidateGif(inputPath);
+            string outputPath = GenerateOutputPath(inputPath, "_fit");
+            byte[] source = File.ReadAllBytes(inputPath);
+            long sourceKB = source.LongLength / 1024;
+
+            if (source.LongLength <= settings.TargetBytes)
+            {
+                File.WriteAllBytes(outputPath, source);
+                return string.Format(Resources.AutoFit_ReportAlreadyUnder, sourceKB, settings.TargetKB);
+            }
+
+            var result = await AutoFitBytes(source, settings.TargetBytes, settings.FitMaxAttempts,
+                settings.OptimizeLevel, settings.Dither, progress);
+            if (result.Bytes >= source.LongLength)
+            {
+                File.WriteAllBytes(outputPath, source);
+                return string.Format(Resources.Status_AutoFitKeptOriginal, sourceKB);
+            }
+
+            File.WriteAllBytes(outputPath, result.Data);
+            if (source[source.Length - 1] == SteamTrailer) ProcessTailByte(outputPath);
+            return string.Format(result.TargetMet ? Resources.AutoFit_ReportDone : Resources.AutoFit_ReportOverTarget,
+                sourceKB, result.Bytes / 1024, result.Colors, result.Lossy);
+        }
+
         private static void UpdateFrameProgress(GifToolMainForm mainForm, int currentFrame, int totalFrames)
         {
-            if (totalFrames <= 0) return;
+            if (mainForm == null || totalFrames <= 0) return;
 
             // _lastProgressFrame is static and otherwise retains the previous operation's last
             // value. When the next operation has fewer frames, every update would be throttled

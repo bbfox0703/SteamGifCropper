@@ -1,4 +1,3 @@
-using System;
 using System.Threading.Tasks;
 using ImageMagick;
 
@@ -19,9 +18,8 @@ namespace GifProcessorApp
             int iw = (int)w;
             int ih = (int)h;
 
-            byte[] a, b;
-            using (var sp = frameA.GetPixels()) a = sp.ToByteArray("RGBA")!;
-            using (var sp = frameB.GetPixels()) b = sp.ToByteArray("RGBA")!;
+            byte[] a = RgbaPixels.Read(frameA);
+            byte[] b = RgbaPixels.Read(frameB);
             byte[] dst = new byte[a.Length];
 
             Parallel.For(0, ih, y =>
@@ -30,22 +28,12 @@ namespace GifProcessorApp
                 for (int x = 0; x < iw; x++)
                 {
                     double cov = RaindropRevealField.Coverage(x, y, t, drops, soft);
-                    double inv = 1.0 - cov;
                     int idx = rowBase + x * 4;
-                    for (int c = 0; c < 4; c++)
-                    {
-                        double v = a[idx + c] * inv + b[idx + c] * cov;
-                        int iv = (int)(v + 0.5);
-                        dst[idx + c] = iv < 0 ? (byte)0 : iv > 255 ? (byte)255 : (byte)iv;
-                    }
+                    RgbaPixels.Dissolve(a, idx, b, idx, cov, dst, idx);
                 }
             });
 
-            var settings = new PixelReadSettings(w, h, StorageType.Char, "RGBA");
-            var outImg = new MagickImage();
-            outImg.ReadPixels(dst, settings);
-            outImg.ResetPage();
-            return outImg;
+            return RgbaPixels.ToImage(dst, w, h);
         }
     }
 }
