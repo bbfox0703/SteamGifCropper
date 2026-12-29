@@ -25,11 +25,7 @@ namespace GifProcessorApp
             int iw = (int)w;
             int ih = (int)h;
 
-            byte[] buf;
-            using (var sp = source.GetPixels())
-            {
-                buf = sp.ToByteArray("RGBA")!; // iw*ih*4 bytes, Q8 = 1 byte/channel
-            }
+            byte[] buf = RgbaPixels.Read(source);
 
             if (streaks != null && alpha > 0.0)
             {
@@ -40,11 +36,7 @@ namespace GifProcessorApp
                 }
             }
 
-            var settings = new PixelReadSettings(w, h, StorageType.Char, "RGBA");
-            var outImg = new MagickImage();
-            outImg.ReadPixels(buf, settings);
-            outImg.ResetPage(); // uniform full-canvas page so the collection stays Optimize-able
-            return outImg;
+            return RgbaPixels.ToImage(buf, w, h);
         }
 
         // Alpha-blends a 1px line (DDA) of rain colour into the RGBA buffer; pixels outside the canvas are
@@ -70,13 +62,7 @@ namespace GifProcessorApp
         private static void Plot(byte[] buf, int w, int h, int x, int y, double a)
         {
             if ((uint)x >= (uint)w || (uint)y >= (uint)h) return;
-            int idx = (y * w + x) * 4;
-            double inv = 1.0 - a;
-            buf[idx]     = (byte)(buf[idx]     * inv + RainR * a + 0.5);
-            buf[idx + 1] = (byte)(buf[idx + 1] * inv + RainG * a + 0.5);
-            buf[idx + 2] = (byte)(buf[idx + 2] * inv + RainB * a + 0.5);
-            int na = (int)(buf[idx + 3] + a * 255.0 + 0.5); // rain makes transparent areas a bit opaque
-            buf[idx + 3] = na > 255 ? (byte)255 : (byte)na;
+            RgbaPixels.PaintOver(buf, (y * w + x) * 4, a, RainR, RainG, RainB);
         }
     }
 }

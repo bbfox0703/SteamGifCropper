@@ -54,8 +54,8 @@ namespace GifProcessorApp
         // axis (height for Down/Up, width for Left/Right).
         public static BrickPlank[] Planks(double t, BrickParams p, int axisLen)
         {
-            int n = p.Pieces < 1 ? 1 : p.Pieces;
             int L = Math.Max(1, axisLen);
+            int n = Math.Clamp(p.Pieces, 1, L); // a plank is at least 1px
             bool forward = Forward(p.Direction);
 
             int[] edge = new int[n + 1];
@@ -71,7 +71,7 @@ namespace GifProcessorApp
             {
                 int si = forward ? (n - 1 - d) : d; // forward stacks from the far/high end
                 sliceStart[d] = edge[si];
-                sliceLen[d] = Math.Max(1, edge[si + 1] - edge[si]);
+                sliceLen[d] = edge[si + 1] - edge[si];
                 dest[d] = sliceStart[d];
                 start[d] = forward ? -sliceLen[d] : L; // just off the leading edge
                 dist[d] = Math.Abs(dest[d] - start[d]);

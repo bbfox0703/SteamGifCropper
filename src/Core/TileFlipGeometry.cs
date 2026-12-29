@@ -22,7 +22,7 @@ namespace GifProcessorApp
         // Split a w x h canvas into `divisions` columns and the row count that keeps cells ~square.
         public static TileGrid ComputeGrid(int w, int h, int divisions)
         {
-            int cols = divisions < 1 ? 1 : divisions;
+            int cols = Math.Clamp(divisions, 1, Math.Max(1, w)); // a cell is at least 1px wide
             double cellW = (double)Math.Max(1, w) / cols;
             int rows = (int)Math.Round(Math.Max(1, h) / cellW);
             if (rows < 1) rows = 1;

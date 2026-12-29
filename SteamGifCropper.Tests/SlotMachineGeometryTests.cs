@@ -108,6 +108,20 @@ public class SlotMachineGeometryTests
     }
 
     [Fact]
+    public void ReelOffsetY_TopToBottom_MovesContentDown()
+    {
+        // Roll(0, +y) moves content down, so the offset grows while spinning and overshoots past 0.
+        const int stop = 40;
+        for (int f = 0; f < 10; f++)
+        {
+            int before = SlotMachineGeometry.ReelOffsetY(f, stop, 1, CanvasHeight, true, 10);
+            int after = SlotMachineGeometry.ReelOffsetY(f + 1, stop, 1, CanvasHeight, true, 10);
+            Assert.InRange((after - before + CanvasHeight) % CanvasHeight, 1, CanvasHeight / 4);
+        }
+        Assert.InRange(SlotMachineGeometry.ReelOffsetY(stop + 1, stop, 1, CanvasHeight, true, 10), 1, CanvasHeight / 4);
+    }
+
+    [Fact]
     public void ReelOffsetY_ReturnsZeroForNonPositiveCanvas()
     {
         Assert.Equal(0, SlotMachineGeometry.ReelOffsetY(3, 40, 4, 0, true, 5));

@@ -81,20 +81,25 @@ public class GifsicleWrapper
         }
         catch (OperationCanceledException)
         {
-            try
-            {
-                gifsicleProcess.Kill(entireProcessTree: true);
-            }
-            catch (Exception ex)
-            {
-                // Log process kill failure but continue with timeout exception
-                System.Diagnostics.Debug.WriteLine($"Failed to kill gifsicle process: {ex.Message}");
-            }
+            TryKill(gifsicleProcess);
             throw new TimeoutException($"The process did not exit within {ProcessTimeout.TotalSeconds} seconds. Command: {startInfo.FileName} {startInfo.Arguments}");
         }
 
         await Task.WhenAll(outputTask, errorTask);
         return (gifsicleProcess.ExitCode, await outputTask, await errorTask);
+    }
+
+    private static void TryKill(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex)
+        {
+            // It may have exited already; the caller reports the timeout either way.
+            Debug.WriteLine($"Failed to kill gifsicle process: {ex.Message}");
+        }
     }
 
     public static async Task OptimizeGif(string inputPath, string outputPath, GifsicleOptions? options = null, IProgress<int>? progress = null)
@@ -107,6 +112,17 @@ public class GifsicleWrapper
 
         if (string.IsNullOrWhiteSpace(outputPath))
             throw new ArgumentException("Output path cannot be null or empty.", nameof(outputPath));
+
+        // gifsicle.exe reads its command line in the ANSI code page: other characters become '?', which it
+        // then expands as a wildcard. Pipe the bytes so that it never sees such a path.
+        if (!Ascii.IsValid(inputPath) || !Ascii.IsValid(outputPath))
+        {
+            progress?.Report(0);
+            byte[] optimized = await OptimizeGifInMemory(await File.ReadAllBytesAsync(inputPath), options);
+            await File.WriteAllBytesAsync(outputPath, optimized);
+            progress?.Report(100);
+            return;
+        }
 
         // Construct command arguments
         string arguments = BuildOptionArgs(options) + $"\"{inputPath}\" -o \"{outputPath}\"";
@@ -165,35 +181,48 @@ public class GifsicleWrapper
             CreateNoWindow = true
         };
 
+        return await PipeThroughProcess(startInfo, input);
+    }
+
+    /// <summary>
+    /// Feeds <paramref name="input"/> to the process and returns its stdout. <see cref="ProcessTimeout"/>
+    /// covers the whole run, including a child that never reads its input.
+    /// </summary>
+    internal static async Task<byte[]> PipeThroughProcess(ProcessStartInfo startInfo, byte[] input)
+    {
         using Process process = new Process { StartInfo = startInfo };
         process.Start();
+
+        // A blocked pipe write cannot be cancelled reliably on Windows; killing the child unblocks it.
+        using var cts = new CancellationTokenSource(ProcessTimeout);
+        using var killOnTimeout = cts.Token.Register(() => TryKill(process));
 
         // Start draining stdout (binary) and stderr before writing stdin, so a large output
         // cannot fill gifsicle's stdout pipe and deadlock while we are still feeding stdin.
         Task<byte[]> outputTask = ReadAllBytesAsync(process.StandardOutput.BaseStream);
         Task<string> errorTask = process.StandardError.ReadToEndAsync();
 
-        using (Stream stdin = process.StandardInput.BaseStream)
-        {
-            await stdin.WriteAsync(input, 0, input.Length);
-            await stdin.FlushAsync();
-        } // closing stdin signals end-of-input to gifsicle
-
-        using var cts = new CancellationTokenSource(ProcessTimeout);
         try
         {
+            try
+            {
+                using Stream stdin = process.StandardInput.BaseStream; // closing it signals end-of-input
+                await stdin.WriteAsync(input, cts.Token);
+                await stdin.FlushAsync(cts.Token);
+            }
+            catch (IOException)
+            {
+                // gifsicle stops reading at the GIF trailer (or at invalid data), which breaks the pipe.
+                // Its exit code and stderr tell whether that was a failure.
+            }
             await process.WaitForExitAsync(cts.Token);
         }
         catch (OperationCanceledException)
         {
-            try
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Failed to kill gifsicle process: {ex.Message}");
-            }
+            // Reported below, together with a kill that surfaced as a broken pipe and a normal exit.
+        }
+        if (cts.IsCancellationRequested)
+        {
             throw new TimeoutException($"The process did not exit within {ProcessTimeout.TotalSeconds} seconds.");
         }
 
@@ -203,6 +232,11 @@ public class GifsicleWrapper
         if (process.ExitCode != 0)
         {
             throw new Exception($"Gifsicle failed (exit code {process.ExitCode}): {error}");
+        }
+        if (output.Length == 0)
+        {
+            // gifsicle reports success for a GIF that ends before its first picture.
+            throw new InvalidDataException("Gifsicle found no pictures in the GIF.");
         }
 
         return output;

@@ -8,4 +8,4 @@
 // ImageMagick's ResourceLimits, temp directory and native pixel cache are all process-global,
 // so these tests cannot safely run in parallel. Serialize the whole assembly: each test then
 // owns the global limits for its duration.
-[assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
+[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]

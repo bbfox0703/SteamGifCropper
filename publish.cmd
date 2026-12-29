@@ -1,5 +1,6 @@
 @echo off
 setlocal
+cd /d "%~dp0"
 
 REM Force a fully fresh publish so it never uses stale compiled data.
 REM Mirrors an IDE "Clean": delete the previous publish output plus the project's

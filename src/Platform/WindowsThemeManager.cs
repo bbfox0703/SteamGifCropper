@@ -82,9 +82,17 @@ namespace GifProcessorApp
             }
         }
 
+        // Test seam (null in the app): when set, message boxes go here instead of blocking on the screen.
+        internal static Func<string, string, MessageBoxButtons, MessageBoxIcon, DialogResult>? MessageBoxHandler { get; set; }
+
         public static DialogResult ShowThemeAwareMessageBox(IWin32Window? owner, string text, string caption,
             MessageBoxButtons buttons = MessageBoxButtons.OK, MessageBoxIcon icon = MessageBoxIcon.None)
         {
+            if (MessageBoxHandler != null)
+            {
+                return MessageBoxHandler(text, caption, buttons, icon);
+            }
+
             bool isDark = IsDarkModeEnabled();
 
             // On older systems fall back to standard MessageBox
@@ -99,7 +107,7 @@ namespace GifProcessorApp
             {
                 Caption = caption,
                 Heading = caption,
-                Text = text.Replace("\\n", Environment.NewLine),
+                Text = text,
                 Icon = icon switch
                 {
                     MessageBoxIcon.Error => TaskDialogIcon.Error,
@@ -204,6 +212,10 @@ namespace GifProcessorApp
                     ApplyLightTheme(control);
                 }
 
+                // An up-down control passes its colours on to its internal edit box; theming that box as a
+                // TextBox would draw a second border inside the control.
+                if (control is UpDownBase) return;
+
                 // Recursively apply to child controls
                 foreach (Control childControl in control.Controls)
                 {
@@ -261,6 +273,19 @@ namespace GifProcessorApp
                     SetControlTheme(checkBox, true);
                     break;
 
+                case RadioButton radioButton:
+                    radioButton.BackColor = Color.Transparent;
+                    radioButton.ForeColor = darkForeColor;
+                    SetControlTheme(radioButton, true);
+                    break;
+
+                case ComboBox:
+                case ListBox:
+                    control.BackColor = darkControlColor;
+                    control.ForeColor = darkForeColor;
+                    SetControlTheme(control, true);
+                    break;
+
                 case NumericUpDown numericUpDown:
                     numericUpDown.BackColor = darkControlColor;
                     numericUpDown.ForeColor = darkForeColor;
@@ -286,7 +311,7 @@ namespace GifProcessorApp
                     break;
 
                 default:
-                    if (control.BackColor != Color.Transparent && control.BackColor != SystemColors.Control)
+                    if (control.BackColor != Color.Transparent)
                     {
                         control.BackColor = darkBackColor;
                     }
@@ -336,6 +361,20 @@ namespace GifProcessorApp
                     checkBox.ForeColor = SystemColors.ControlText;
                     checkBox.UseVisualStyleBackColor = true;
                     SetControlTheme(checkBox, false);
+                    break;
+
+                case RadioButton radioButton:
+                    radioButton.BackColor = Color.Transparent;
+                    radioButton.ForeColor = SystemColors.ControlText;
+                    radioButton.UseVisualStyleBackColor = true;
+                    SetControlTheme(radioButton, false);
+                    break;
+
+                case ComboBox:
+                case ListBox:
+                    control.BackColor = SystemColors.Window;
+                    control.ForeColor = SystemColors.WindowText;
+                    SetControlTheme(control, false);
                     break;
 
                 case NumericUpDown numericUpDown:

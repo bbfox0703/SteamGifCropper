@@ -36,6 +36,7 @@ namespace GifProcessorApp
         {
             InitializeComponent();
             UpdateUIText();
+            DialogLayout.FitLabels(this);
             ApplyTheme();
         }
 
@@ -106,7 +107,14 @@ namespace GifProcessorApp
         {
             foreach (Control control in controls)
             {
-                if (control is Label label)
+                // LinkLabel derives from Label, so it has to be tested first.
+                if (control is LinkLabel linkLabel)
+                {
+                    linkLabel.BackColor = System.Drawing.Color.Transparent;
+                    linkLabel.LinkColor = System.Drawing.Color.LightBlue;
+                    linkLabel.VisitedLinkColor = System.Drawing.Color.LightPink;
+                }
+                else if (control is Label label)
                 {
                     label.BackColor = System.Drawing.Color.Transparent;
                     label.ForeColor = System.Drawing.Color.White;
@@ -133,12 +141,6 @@ namespace GifProcessorApp
                     checkBox.BackColor = System.Drawing.Color.Transparent;
                     checkBox.ForeColor = System.Drawing.Color.White;
                 }
-                else if (control is LinkLabel linkLabel)
-                {
-                    linkLabel.BackColor = System.Drawing.Color.Transparent;
-                    linkLabel.LinkColor = System.Drawing.Color.LightBlue;
-                    linkLabel.VisitedLinkColor = System.Drawing.Color.LightPink;
-                }
                 
                 // Recursively apply to child controls
                 if (control.HasChildren)
@@ -152,7 +154,14 @@ namespace GifProcessorApp
         {
             foreach (Control control in controls)
             {
-                if (control is Label label)
+                // LinkLabel derives from Label, so it has to be tested first.
+                if (control is LinkLabel linkLabel)
+                {
+                    linkLabel.BackColor = System.Drawing.Color.Transparent;
+                    linkLabel.LinkColor = System.Drawing.SystemColors.HotTrack;
+                    linkLabel.VisitedLinkColor = System.Drawing.SystemColors.HotTrack;
+                }
+                else if (control is Label label)
                 {
                     label.BackColor = System.Drawing.Color.Transparent;
                     label.ForeColor = System.Drawing.SystemColors.ControlText;
@@ -178,12 +187,6 @@ namespace GifProcessorApp
                 {
                     checkBox.BackColor = System.Drawing.Color.Transparent;
                     checkBox.ForeColor = System.Drawing.SystemColors.ControlText;
-                }
-                else if (control is LinkLabel linkLabel)
-                {
-                    linkLabel.BackColor = System.Drawing.Color.Transparent;
-                    linkLabel.LinkColor = System.Drawing.SystemColors.HotTrack;
-                    linkLabel.VisitedLinkColor = System.Drawing.SystemColors.HotTrack;
                 }
                 
                 // Recursively apply to child controls
@@ -377,7 +380,6 @@ namespace GifProcessorApp
             // 
             // btnOK
             // 
-            btnOK.DialogResult = DialogResult.OK;
             btnOK.Location = new System.Drawing.Point(288, 305);
             btnOK.Margin = new Padding(41, 19, 41, 19);
             btnOK.Name = "btnOK";
@@ -484,14 +486,14 @@ namespace GifProcessorApp
             {
                 if (saveFileDialog.ShowDialog() == DialogResult.OK)
                 {
-                    txtOutputPath.Text = saveFileDialog.FileName;
+                    DialogHelpers.SetConfirmedOutput(txtOutputPath, saveFileDialog.FileName);
                 }
             }
         }
 
         private void LinkFFmpegHelp_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            MessageBox.Show(Resources.Mp4Dialog_FFmpegMessage,
+            WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.Mp4Dialog_FFmpegMessage,
                           Resources.Mp4Dialog_FFmpegGuideTitle,
                           MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -502,7 +504,7 @@ namespace GifProcessorApp
             // Validate inputs
             if (string.IsNullOrEmpty(txtInputPath.Text))
             {
-                MessageBox.Show(Resources.Mp4Dialog_SelectInputFile,
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.Mp4Dialog_SelectInputFile,
                               Resources.Mp4Dialog_InputRequired,
                               MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -510,7 +512,7 @@ namespace GifProcessorApp
 
             if (!File.Exists(txtInputPath.Text))
             {
-                MessageBox.Show(Resources.Mp4Dialog_FileNotFound,
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.Mp4Dialog_FileNotFound,
                               Resources.Mp4Dialog_FileNotFoundTitle,
                               MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
@@ -518,11 +520,13 @@ namespace GifProcessorApp
 
             if (string.IsNullOrEmpty(txtOutputPath.Text))
             {
-                MessageBox.Show(Resources.Mp4Dialog_SpecifyOutput,
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.Mp4Dialog_SpecifyOutput,
                               Resources.Mp4Dialog_OutputRequired,
                               MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
+            if (!DialogHelpers.ConfirmOutput(this, txtOutputPath, txtInputPath.Text)) return;
 
             // Ensure output directory exists
             var outputDir = Path.GetDirectoryName(txtOutputPath.Text);
@@ -534,7 +538,7 @@ namespace GifProcessorApp
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"{Resources.Mp4Dialog_CannotCreateDir}\n{ex.Message}",
+                    WindowsThemeManager.ShowThemeAwareMessageBox(this, $"{Resources.Mp4Dialog_CannotCreateDir}\n{ex.Message}",
                                   Resources.Mp4Dialog_DirectoryError,
                                   MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;

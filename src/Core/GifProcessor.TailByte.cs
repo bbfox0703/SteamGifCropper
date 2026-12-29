@@ -20,7 +20,10 @@ namespace GifProcessorApp
 {
     public static partial class GifProcessor
     {
-        private static string GenerateOutputPath(string inputPath, string suffix)
+        private const byte GifTrailer = 0x3B;
+        private const byte SteamTrailer = 0x21; // what Steam-ready parts end with
+
+        internal static string GenerateOutputPath(string inputPath, string suffix)
         {
             string directory = Path.GetDirectoryName(inputPath);
             string fileName = Path.GetFileNameWithoutExtension(inputPath);
@@ -80,15 +83,14 @@ namespace GifProcessorApp
                         if (progress % ProgressUpdateInterval == 0 || progress == selectedFiles.Length)
                         {
                             SetStatusText(mainForm, string.Format(
-                                "Restoring tail bytes {0}/{1}: {2}",
+                                SteamGifCropper.Properties.Resources.Status_RestoringTailBytesProgress,
                                 progress, selectedFiles.Length, Path.GetFileName(filePath)));
                         }
                     }
 
                     string resultMessage = string.Format(
                         SteamGifCropper.Properties.Resources.Message_RestorationComplete,
-                        processedCount, skippedCount)
-                        .Replace("\n", Environment.NewLine);
+                        processedCount, skippedCount);
 
                     WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
                                     resultMessage,
@@ -111,29 +113,11 @@ namespace GifProcessorApp
             }
         }
 
-        private static bool RestoreGifTailByte(string filePath)
+        internal static bool RestoreGifTailByte(string filePath)
         {
             try
             {
-                byte[] fileData = File.ReadAllBytes(filePath);
-                
-                if (fileData.Length == 0)
-                {
-                    return false;
-                }
-
-                // Check if the last byte is 0x21
-                if (fileData[fileData.Length - 1] != 0x21)
-                {
-                    // File doesn't have 0x21 as last byte, skip it
-                    return false;
-                }
-
-                // Change 0x21 to 0x3B
-                fileData[fileData.Length - 1] = 0x3B;
-                
-                File.WriteAllBytes(filePath, fileData);
-                return true;
+                return ReplaceLastByte(filePath, SteamTrailer, GifTrailer);
             }
             catch (Exception ex)
             {
@@ -152,147 +136,91 @@ namespace GifProcessorApp
             {
                 if (openFileDialog.ShowDialog() != DialogResult.OK) return;
 
-                string[] filePaths = openFileDialog.FileNames;
-                ImageInputValidator.ValidateGifs(filePaths);
-                int processedFiles = 0;
-
-                mainForm.Enabled = false;
-                try
-                {
-                    mainForm.pBarTaskStatus.Visible = true;
-                    SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
-                    mainForm.pBarTaskStatus.Maximum = 100;
-
-                    foreach (string filePath in filePaths)
-                    {
-                        try
-                        {
-                            // Update status with current file being processed
-                            SetStatusText(mainForm, string.Format(
-                                "Modifying tail bytes {0}/{1}: {2}",
-                                processedFiles + 1,
-                                filePaths.Count(),
-                                Path.GetFileName(filePath)));
-                                
-                            if (ProcessTailByte(filePath))
-                                processedFiles++;
-
-                            SetProgressBar(mainForm.pBarTaskStatus, processedFiles, filePaths.Length);
-                        }
-                        catch (Exception ex)
-                        {
-                            WindowsThemeManager.ShowThemeAwareMessageBox(
-                                mainForm,
-                                string.Format(SteamGifCropper.Properties.Resources.Error_ProcessingFile,
-                                              Path.GetFileName(filePath), ex.Message),
-                                SteamGifCropper.Properties.Resources.Title_FileProcessingError,
-                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        }
-                    }
-
-                    WindowsThemeManager.ShowThemeAwareMessageBox(
-                        mainForm,
-                        string.Format(SteamGifCropper.Properties.Resources.Message_ProcessedFiles,
-                                      processedFiles, filePaths.Length),
-                        SteamGifCropper.Properties.Resources.Title_Success,
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                catch (Exception ex)
-                {
-                    WindowsThemeManager.ShowThemeAwareMessageBox(mainForm, string.Format(SteamGifCropper.Properties.Resources.Error_Occurred, ex.Message),
-                                    SteamGifCropper.Properties.Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                finally
-                {
-                    mainForm.Enabled = true;
-                    SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
-                    //mainForm.pBarTaskStatus.Visible = false;
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Idle);
-                }
+                WriteTailByteForMultipleGifs(mainForm, openFileDialog.FileNames);
             }
         }
 
-        private static bool ProcessTailByte(string filePath)
+        internal static void WriteTailByteForMultipleGifs(GifToolMainForm mainForm, string[] filePaths)
         {
-            const byte gifTrailer = 0x3B;
-            const byte modifiedTrailer = 0x21;
+            ImageInputValidator.ValidateGifs(filePaths);
+            int processedFiles = 0;
+            int index = 0;
 
-            byte[] fileData = File.ReadAllBytes(filePath);
-            if (fileData.Length == 0) return false;
-
-            if (fileData[fileData.Length - 1] == gifTrailer)
-            {
-                fileData[fileData.Length - 1] = modifiedTrailer;
-                File.WriteAllBytes(filePath, fileData);
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// Flips the trailing byte of any GIF that ends with the Steam trailer (0x21) back to the
-        /// standard GIF trailer (0x3B) so ImageMagick can decode it. Returns the list of files that
-        /// were changed; the caller must restore them with <see cref="RestoreSteamTail"/> when done.
-        /// If a file cannot be rewritten, every file already flipped in this call is rolled back and
-        /// the original exception (which names the offending file) is rethrown.
-        /// </summary>
-        private static List<string> FlipSteamTailToStandard(IEnumerable<string> gifPaths)
-        {
-            const byte gifTrailer = 0x3B;
-            const byte steamTrailer = 0x21;
-
-            var flipped = new List<string>();
+            mainForm.Enabled = false;
             try
             {
-                foreach (string path in gifPaths)
+                mainForm.pBarTaskStatus.Visible = true;
+                SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
+                mainForm.pBarTaskStatus.Maximum = 100;
+
+                foreach (string filePath in filePaths)
                 {
-                    byte[] data = File.ReadAllBytes(path);
-                    if (data.Length > 0 && data[data.Length - 1] == steamTrailer)
+                    index++;
+                    try
                     {
-                        data[data.Length - 1] = gifTrailer;
-                        File.WriteAllBytes(path, data);
-                        flipped.Add(path);
+                        // Update status with current file being processed
+                        SetStatusText(mainForm, string.Format(
+                            SteamGifCropper.Properties.Resources.Status_ModifyingTailBytesProgress,
+                            index,
+                            filePaths.Length,
+                            Path.GetFileName(filePath)));
+                            
+                        if (ProcessTailByte(filePath))
+                            processedFiles++;
                     }
+                    catch (Exception ex)
+                    {
+                        WindowsThemeManager.ShowThemeAwareMessageBox(
+                            mainForm,
+                            string.Format(SteamGifCropper.Properties.Resources.Error_ProcessingFile,
+                                          Path.GetFileName(filePath), ex.Message),
+                            SteamGifCropper.Properties.Resources.Title_FileProcessingError,
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                    SetProgressBar(mainForm.pBarTaskStatus, index, filePaths.Length);
                 }
-                return flipped;
+
+                WindowsThemeManager.ShowThemeAwareMessageBox(
+                    mainForm,
+                    string.Format(SteamGifCropper.Properties.Resources.Message_ProcessedFiles,
+                                  processedFiles, filePaths.Length),
+                    SteamGifCropper.Properties.Resources.Title_Success,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
-            catch
+            catch (Exception ex)
             {
-                // Best-effort rollback so a failed pre-pass leaves the sources untouched.
-                RestoreSteamTail(flipped);
-                throw;
+                WindowsThemeManager.ShowThemeAwareMessageBox(mainForm, string.Format(SteamGifCropper.Properties.Resources.Error_Occurred, ex.Message),
+                                SteamGifCropper.Properties.Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                mainForm.Enabled = true;
+                SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
+                //mainForm.pBarTaskStatus.Visible = false;
+                SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Idle);
             }
         }
 
-        /// <summary>
-        /// Restores the Steam trailer byte (0x3B -> 0x21) on the given files. Best-effort: returns
-        /// the list of files that could NOT be restored (an empty list means everything succeeded).
-        /// </summary>
-        private static List<string> RestoreSteamTail(IEnumerable<string> paths)
+        internal static bool ProcessTailByte(string filePath) => ReplaceLastByte(filePath, GifTrailer, SteamTrailer);
+
+        // -1 for an empty file.
+        internal static int ReadLastByte(string path)
         {
-            const byte gifTrailer = 0x3B;
-            const byte steamTrailer = 0x21;
+            using var stream = File.OpenRead(path);
+            if (stream.Length == 0) return -1;
+            stream.Seek(-1, SeekOrigin.End);
+            return stream.ReadByte();
+        }
 
-            var failed = new List<string>();
-            if (paths == null) return failed;
-
-            foreach (string path in paths)
-            {
-                try
-                {
-                    byte[] data = File.ReadAllBytes(path);
-                    if (data.Length > 0 && data[data.Length - 1] == gifTrailer)
-                    {
-                        data[data.Length - 1] = steamTrailer;
-                        File.WriteAllBytes(path, data);
-                    }
-                }
-                catch
-                {
-                    failed.Add(path);
-                }
-            }
-            return failed;
+        // Changes only the last byte in place, and only if it equals `from`: rewriting the whole file could
+        // destroy the user's source if the write were interrupted.
+        private static bool ReplaceLastByte(string path, byte from, byte to)
+        {
+            if (ReadLastByte(path) != from) return false;
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
+            stream.Seek(-1, SeekOrigin.End);
+            stream.WriteByte(to);
+            return true;
         }
 
     }

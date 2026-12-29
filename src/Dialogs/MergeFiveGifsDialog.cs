@@ -24,6 +24,7 @@ namespace GifProcessorApp
         {
             SelectedFilePaths = new List<string>();
             InitializeComponent();
+            DialogLayout.FitLabels(this);
             ApplyTheme();
         }
 
@@ -265,7 +266,7 @@ namespace GifProcessorApp
         {
             if (lstGifFiles.Items.Count >= 5)
             {
-                MessageBox.Show(SteamGifCropper.Properties.Resources.MergeFiveGifDialog_MaxFiles, 
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, SteamGifCropper.Properties.Resources.MergeFiveGifDialog_MaxFiles, 
                                SteamGifCropper.Properties.Resources.Title_Warning, 
                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -329,7 +330,7 @@ namespace GifProcessorApp
         {
             if (lstGifFiles.Items.Count != 5)
             {
-                MessageBox.Show(
+                WindowsThemeManager.ShowThemeAwareMessageBox(this,
                     SteamGifCropper.Properties.Resources.MergeFiveGifDialog_RequireExactly5,
                     SteamGifCropper.Properties.Resources.Title_Warning,
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);

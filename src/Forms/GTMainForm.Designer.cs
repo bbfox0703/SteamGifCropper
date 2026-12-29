@@ -57,8 +57,6 @@
             label2 = new System.Windows.Forms.Label();
             label1 = new System.Windows.Forms.Label();
             chkGifsicle = new System.Windows.Forms.CheckBox();
-            numUpDownPalette = new System.Windows.Forms.NumericUpDown();
-            lblPaletteDesc = new System.Windows.Forms.Label();
             lblFramerate = new System.Windows.Forms.Label();
             lblFPS = new System.Windows.Forms.Label();
             btnMerge2to5GifToOne = new System.Windows.Forms.Button();
@@ -101,7 +99,6 @@
             ((System.ComponentModel.ISupportInitialize)numUpDownLossy).BeginInit();
             ((System.ComponentModel.ISupportInitialize)numUpDownGifsicleMinKB).BeginInit();
             ((System.ComponentModel.ISupportInitialize)numUpDownGifsicleTimeout).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)numUpDownPalette).BeginInit();
             ((System.ComponentModel.ISupportInitialize)numUpDownTargetKB).BeginInit();
             ((System.ComponentModel.ISupportInitialize)numUpDownFitAttempts).BeginInit();
             conMenuLangSwitch.SuspendLayout();
@@ -214,8 +211,6 @@
             panelGifsicle.Controls.Add(label2);
             panelGifsicle.Controls.Add(label1);
             panelGifsicle.Controls.Add(chkGifsicle);
-            panelGifsicle.Controls.Add(numUpDownPalette);
-            panelGifsicle.Controls.Add(lblPaletteDesc);
             panelGifsicle.Dock = System.Windows.Forms.DockStyle.Bottom;
             panelGifsicle.Location = new System.Drawing.Point(0, 493);
             panelGifsicle.Margin = new System.Windows.Forms.Padding(2);
@@ -478,29 +473,6 @@
             chkGifsicle.TabIndex = 0;
             chkGifsicle.Text = SteamGifCropper.Properties.Resources.CheckBox_GifsicleOptimization;
             chkGifsicle.UseVisualStyleBackColor = true;
-            // 
-            // numUpDownPalette
-            // 
-            numUpDownPalette.Location = new System.Drawing.Point(562, 39);
-            numUpDownPalette.Margin = new System.Windows.Forms.Padding(2);
-            numUpDownPalette.Maximum = new decimal(new int[] { 256, 0, 0, 0 });
-            numUpDownPalette.Minimum = new decimal(new int[] { 32, 0, 0, 0 });
-            numUpDownPalette.Name = "numUpDownPalette";
-            numUpDownPalette.Size = new System.Drawing.Size(46, 23);
-            numUpDownPalette.TabIndex = 9;
-            numUpDownPalette.Value = new decimal(new int[] { 256, 0, 0, 0 });
-            numUpDownPalette.Visible = false;
-            // 
-            // lblPaletteDesc
-            // 
-            lblPaletteDesc.AutoSize = true;
-            lblPaletteDesc.Location = new System.Drawing.Point(443, 41);
-            lblPaletteDesc.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
-            lblPaletteDesc.Name = "lblPaletteDesc";
-            lblPaletteDesc.Size = new System.Drawing.Size(115, 15);
-            lblPaletteDesc.TabIndex = 8;
-            lblPaletteDesc.Text = "Number of palette:";
-            lblPaletteDesc.Visible = false;
             // 
             // lblFramerate
             // 
@@ -842,7 +814,6 @@
             ((System.ComponentModel.ISupportInitialize)numUpDownLossy).EndInit();
             ((System.ComponentModel.ISupportInitialize)numUpDownGifsicleMinKB).EndInit();
             ((System.ComponentModel.ISupportInitialize)numUpDownGifsicleTimeout).EndInit();
-            ((System.ComponentModel.ISupportInitialize)numUpDownPalette).EndInit();
             ((System.ComponentModel.ISupportInitialize)numUpDownTargetKB).EndInit();
             ((System.ComponentModel.ISupportInitialize)numUpDownFitAttempts).EndInit();
             conMenuLangSwitch.ResumeLayout(false);
@@ -881,8 +852,6 @@
         private System.Windows.Forms.RadioButton radioBtnDo8;
         private System.Windows.Forms.RadioButton radioBtnDro64;
         private System.Windows.Forms.RadioButton radioBtnDNone;
-        public System.Windows.Forms.NumericUpDown numUpDownPalette;
-        private System.Windows.Forms.Label lblPaletteDesc;
         private System.Windows.Forms.Label lblFramerate;
         private System.Windows.Forms.Label lblFPS;
         private System.Windows.Forms.Button btnMerge2to5GifToOne;

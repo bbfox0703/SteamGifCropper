@@ -19,7 +19,7 @@ namespace GifProcessorApp
         public int ReferencePaletteGifIndex { get; set; }
         public bool UseStrongPaletteWeighting { get; set; }
         
-        // Transition settings (for future implementation)
+        // Transition settings
         public TransitionType Transition { get; set; }
         public float TransitionDuration { get; set; }
         

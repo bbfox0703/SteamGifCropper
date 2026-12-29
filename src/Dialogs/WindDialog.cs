@@ -100,6 +100,7 @@ namespace GifProcessorApp
             UpdateUIText();
             RefreshModeVisibility();
             RefreshStartEnabled();
+            DialogLayout.FitLabels(this, _normalControls, _nuclearControls);
             ApplyTheme();
         }
 
@@ -357,7 +358,7 @@ namespace GifProcessorApp
             };
             if (sfd.ShowDialog() == DialogResult.OK)
             {
-                txtOutputPath.Text = sfd.FileName;
+                DialogHelpers.SetConfirmedOutput(txtOutputPath, sfd.FileName);
             }
         }
 
@@ -373,6 +374,7 @@ namespace GifProcessorApp
                 MessageBox.Show(this, Resources.ScrollDialog_OutputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            if (!DialogHelpers.ConfirmOutput(this, txtOutputPath, txtInputPath.Text)) return;
             DialogResult = DialogResult.OK;
             Close();
         }
@@ -413,7 +415,7 @@ namespace GifProcessorApp
             lblDuration = new Label { Location = new Point(14, 147), Size = new Size(100, 20), Text = "Duration" };
             numDuration = MakeNum(116, 145, 56, 2, 0.10m, 60.00m, 0.25m, 6.00m);
             lblFps = new Label { Location = new Point(178, 147), Size = new Size(30, 20), Text = "FPS" };
-            numFps = MakeNum(210, 145, 46, 0, 5m, 60m, 1m, 20m);
+            numFps = MakeNum(210, 145, 46, 0, 5m, GifTiming.MaxFps, 1m, 20m);
             lblStart = new Label { Location = new Point(262, 147), Size = new Size(84, 20), Text = "Start" };
             numStart = MakeNum(348, 145, 56, 2, 0.00m, 60.00m, 0.25m, 0.00m);
 

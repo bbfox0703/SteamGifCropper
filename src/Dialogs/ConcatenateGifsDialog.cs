@@ -92,9 +92,12 @@ namespace GifProcessorApp
         public ConcatenateGifsDialog()
         {
             InitializeComponent();
+            DialogLayout.FitLabels(this);
             InitializeSettings();
             ApplyTheme();
             UpdateReferenceComboBoxes();
+            cmbFpsReference.SelectedIndexChanged += ReferenceComboBox_SelectedIndexChanged;
+            cmbPaletteReference.SelectedIndexChanged += ReferenceComboBox_SelectedIndexChanged;
 
             // Build the transition dropdown and react to selection (after InitializeComponent).
             PopulateTransitions();
@@ -299,7 +302,7 @@ namespace GifProcessorApp
             // 
             btnAddFiles.Location = new Point(420, 55);
             btnAddFiles.Name = "btnAddFiles";
-            btnAddFiles.Size = new Size(80, 25);
+            btnAddFiles.Size = new Size(110, 25);
             btnAddFiles.TabIndex = 3;
             btnAddFiles.Text = SteamGifCropper.Properties.Resources.ConcatenateDialog_AddFiles;
             btnAddFiles.UseVisualStyleBackColor = true;
@@ -309,7 +312,7 @@ namespace GifProcessorApp
             // 
             btnRemoveSelected.Location = new Point(420, 85);
             btnRemoveSelected.Name = "btnRemoveSelected";
-            btnRemoveSelected.Size = new Size(80, 25);
+            btnRemoveSelected.Size = new Size(110, 25);
             btnRemoveSelected.TabIndex = 4;
             btnRemoveSelected.Text = SteamGifCropper.Properties.Resources.ConcatenateDialog_Remove;
             btnRemoveSelected.UseVisualStyleBackColor = true;
@@ -319,7 +322,7 @@ namespace GifProcessorApp
             // 
             btnMoveUp.Location = new Point(420, 115);
             btnMoveUp.Name = "btnMoveUp";
-            btnMoveUp.Size = new Size(80, 25);
+            btnMoveUp.Size = new Size(110, 25);
             btnMoveUp.TabIndex = 5;
             btnMoveUp.Text = SteamGifCropper.Properties.Resources.ConcatenateDialog_MoveUp;
             btnMoveUp.UseVisualStyleBackColor = true;
@@ -329,7 +332,7 @@ namespace GifProcessorApp
             // 
             btnMoveDown.Location = new Point(420, 145);
             btnMoveDown.Name = "btnMoveDown";
-            btnMoveDown.Size = new Size(80, 25);
+            btnMoveDown.Size = new Size(110, 25);
             btnMoveDown.TabIndex = 6;
             btnMoveDown.Text = SteamGifCropper.Properties.Resources.ConcatenateDialog_MoveDown;
             btnMoveDown.UseVisualStyleBackColor = true;
@@ -398,7 +401,7 @@ namespace GifProcessorApp
             // 
             nudCustomFps.Enabled = false;
             nudCustomFps.Location = new Point(134, 76);
-            nudCustomFps.Maximum = new decimal(new int[] { 60, 0, 0, 0 });
+            nudCustomFps.Maximum = GifTiming.MaxFps;
             nudCustomFps.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             nudCustomFps.Name = "nudCustomFps";
             nudCustomFps.Size = new Size(60, 23);
@@ -422,7 +425,7 @@ namespace GifProcessorApp
             grpPaletteSettings.Controls.Add(chkStrongPaletteWeighting);
             grpPaletteSettings.Location = new Point(260, 185);
             grpPaletteSettings.Name = "grpPaletteSettings";
-            grpPaletteSettings.Size = new Size(248, 120);
+            grpPaletteSettings.Size = new Size(270, 120);
             grpPaletteSettings.TabIndex = 8;
             grpPaletteSettings.TabStop = false;
             grpPaletteSettings.Text = SteamGifCropper.Properties.Resources.ConcatenateDialog_PaletteSettings;
@@ -492,7 +495,7 @@ namespace GifProcessorApp
             // 
             btnBrowseOutput.Location = new Point(420, 501);
             btnBrowseOutput.Name = "btnBrowseOutput";
-            btnBrowseOutput.Size = new Size(80, 23);
+            btnBrowseOutput.Size = new Size(110, 23);
             btnBrowseOutput.TabIndex = 20;
             btnBrowseOutput.Text = SteamGifCropper.Properties.Resources.ConcatenateDialog_Browse;
             btnBrowseOutput.UseVisualStyleBackColor = true;
@@ -507,7 +510,7 @@ namespace GifProcessorApp
             grpTransitionSettings.Controls.Add(lblSeconds);
             grpTransitionSettings.Location = new Point(12, 315);
             grpTransitionSettings.Name = "grpTransitionSettings";
-            grpTransitionSettings.Size = new Size(496, 146);
+            grpTransitionSettings.Size = new Size(518, 146);
             grpTransitionSettings.TabIndex = 17;
             grpTransitionSettings.TabStop = false;
             grpTransitionSettings.Text = SteamGifCropper.Properties.Resources.ConcatenateDialog_TransitionSettings;
@@ -582,7 +585,7 @@ namespace GifProcessorApp
             // 
             // btnOK
             // 
-            btnOK.Location = new Point(320, 555);
+            btnOK.Location = new Point(342, 555);
             btnOK.Name = "btnOK";
             btnOK.Size = new Size(105, 25);
             btnOK.TabIndex = 24;
@@ -593,7 +596,7 @@ namespace GifProcessorApp
             // btnCancel
             // 
             btnCancel.DialogResult = DialogResult.Cancel;
-            btnCancel.Location = new Point(430, 555);
+            btnCancel.Location = new Point(452, 555);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(75, 25);
             btnCancel.TabIndex = 25;
@@ -606,7 +609,7 @@ namespace GifProcessorApp
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             CancelButton = btnCancel;
-            ClientSize = new Size(520, 595);
+            ClientSize = new Size(542, 595);
             Controls.Add(lblInstructions);
             Controls.Add(lblGifFiles);
             Controls.Add(lstGifFiles);
@@ -646,8 +649,8 @@ namespace GifProcessorApp
         {
             using (var openFileDialog = new OpenFileDialog
             {
-                Filter = "GIF Files (*.gif)|*.gif",
-                Title = "Select GIF files to concatenate",
+                Filter = SteamGifCropper.Properties.Resources.FileDialog_GifFilter,
+                Title = SteamGifCropper.Properties.Resources.ConcatenateDialog_SelectGifFiles,
                 Multiselect = true
             })
             {
@@ -707,14 +710,14 @@ namespace GifProcessorApp
         {
             using (var saveFileDialog = new SaveFileDialog
             {
-                Filter = "GIF Files (*.gif)|*.gif",
-                Title = "Save concatenated GIF as...",
+                Filter = SteamGifCropper.Properties.Resources.FileDialog_GifFilter,
+                Title = SteamGifCropper.Properties.Resources.ConcatenateDialog_SaveOutput,
                 FileName = txtOutputFile.Text
             })
             {
                 if (saveFileDialog.ShowDialog() == DialogResult.OK)
                 {
-                    txtOutputFile.Text = saveFileDialog.FileName;
+                    DialogHelpers.SetConfirmedOutput(txtOutputFile, saveFileDialog.FileName);
                 }
             }
         }
@@ -746,35 +749,29 @@ namespace GifProcessorApp
             lblSeconds.Enabled = hasTransition;
         }
 
+        // Remembers WHICH file is referenced (in Tag), so that reordering the list keeps pointing at it.
+        private void ReferenceComboBox_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            var combo = (ComboBox)sender;
+            if (combo.SelectedIndex >= 0) combo.Tag = lstGifFiles.Items[combo.SelectedIndex];
+        }
+
         private void UpdateReferenceComboBoxes()
         {
-            int fpsSelection = cmbFpsReference.SelectedIndex;
-            int paletteSelection = cmbPaletteReference.SelectedIndex;
-
-            cmbFpsReference.Items.Clear();
-            cmbPaletteReference.Items.Clear();
-
-            for (int i = 0; i < lstGifFiles.Items.Count; i++)
+            foreach (var combo in new[] { cmbFpsReference, cmbPaletteReference })
             {
-                string fileName = Path.GetFileNameWithoutExtension(lstGifFiles.Items[i].ToString());
-                string displayText = $"GIF {i + 1}: {fileName}";
-                cmbFpsReference.Items.Add(displayText);
-                cmbPaletteReference.Items.Add(displayText);
-            }
+                combo.Items.Clear();
+                for (int i = 0; i < lstGifFiles.Items.Count; i++)
+                {
+                    combo.Items.Add($"GIF {i + 1}: {Path.GetFileNameWithoutExtension(lstGifFiles.Items[i].ToString())}");
+                }
 
-            // Restore selections or default to first item
-            if (cmbFpsReference.Items.Count > 0)
-            {
-                cmbFpsReference.SelectedIndex = (fpsSelection >= 0 && fpsSelection < cmbFpsReference.Items.Count) ?
-                                              fpsSelection : 0;
+                if (combo.Items.Count > 0)
+                {
+                    int index = combo.Tag == null ? -1 : lstGifFiles.Items.IndexOf(combo.Tag);
+                    combo.SelectedIndex = Math.Max(0, index);
+                }
             }
-
-            if (cmbPaletteReference.Items.Count > 0)
-            {
-                cmbPaletteReference.SelectedIndex = (paletteSelection >= 0 && paletteSelection < cmbPaletteReference.Items.Count) ?
-                                                   paletteSelection : 0;
-            }
-
         }
 
         private void UpdateOutputFileName()
@@ -793,17 +790,19 @@ namespace GifProcessorApp
             // Validate inputs
             if (lstGifFiles.Items.Count < 2)
             {
-                MessageBox.Show(SteamGifCropper.Properties.Resources.ConcatenateDialog_RequireMinGifs,
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, SteamGifCropper.Properties.Resources.ConcatenateDialog_RequireMinGifs,
                                SteamGifCropper.Properties.Resources.Mp4Dialog_InputRequired, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (string.IsNullOrEmpty(txtOutputFile.Text))
+            if (string.IsNullOrWhiteSpace(txtOutputFile.Text))
             {
-                MessageBox.Show(SteamGifCropper.Properties.Resources.ConcatenateDialog_RequireOutput,
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, SteamGifCropper.Properties.Resources.ConcatenateDialog_RequireOutput,
                                SteamGifCropper.Properties.Resources.Mp4Dialog_OutputRequired, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
+            if (!DialogHelpers.ConfirmOutput(this, txtOutputFile, lstGifFiles.Items.Cast<string>().ToArray())) return;
 
             // Prepare settings
             Settings.GifFilePaths = lstGifFiles.Items.Cast<string>().ToList();

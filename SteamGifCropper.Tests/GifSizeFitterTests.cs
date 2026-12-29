@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using GifProcessorApp;
 
+namespace SteamGifCropper.Tests;
+
 public class GifSizeFitterTests
 {
     // Deterministic, monotonic size model: smaller for fewer colors and higher lossy.
@@ -76,6 +78,36 @@ public class GifSizeFitterTests
         Assert.Equal(1, result.Attempts);
         Assert.Equal(200, result.Lossy);
         Assert.True(result.TargetMet);
+    }
+
+    [Theory]
+    [InlineData(1000, 2)]
+    [InlineData(1000, 4)]
+    [InlineData(2200, 4)]
+    public async Task FitAsync_SmallBudget_StillMeetsAReachableTarget(long target, int maxAttempts)
+    {
+        // 64@200 = 880 bytes, so every target here is reachable, though not near the top of the ladder.
+        var calls = new List<(int, int)>();
+        var result = await GifSizeFitter.FitAsync(new byte[10], Opts(target, maxAttempts), Model(calls));
+
+        Assert.True(result.TargetMet);
+        Assert.True(calls.Count <= maxAttempts);
+    }
+
+    [Fact]
+    public async Task FitAsync_SearchKeepsTheMostColorsThatFit()
+    {
+        // 128@200 = 2160 fits, 160@200 = 2800 does not.
+        var result = await GifSizeFitter.FitAsync(new byte[10], Opts(2200), Model());
+        Assert.Equal(128, result.Colors);
+    }
+
+    [Fact]
+    public async Task FitAsync_ZeroAttempts_IsTreatedAsOne()
+    {
+        var result = await GifSizeFitter.FitAsync(new byte[10], Opts(500, maxAttempts: 0), Model());
+        Assert.False(result.TargetMet);
+        Assert.Equal(1, result.Attempts);
     }
 
     [Fact]

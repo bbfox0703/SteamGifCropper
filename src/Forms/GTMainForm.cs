@@ -95,7 +95,7 @@ namespace GifProcessorApp
             PerformLayout();
         }
 
-        private async Task ExecuteWithErrorHandling(Func<Task> action, string operationName)
+        private async Task ExecuteWithErrorHandling(Func<Task> action)
         {
             try
             {
@@ -103,9 +103,15 @@ namespace GifProcessorApp
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"An error occurred during {operationName}: {ex.Message}",
-                                "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowError(ex);
             }
+        }
+
+        private void ShowError(Exception ex)
+        {
+            WindowsThemeManager.ShowThemeAwareMessageBox(this,
+                string.Format(SteamGifCropper.Properties.Resources.Error_Occurred, ex.Message),
+                SteamGifCropper.Properties.Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         private static bool CheckFfmpegAvailable()
@@ -149,12 +155,12 @@ namespace GifProcessorApp
 
         private async void btnSplitGif_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(() => GifProcessor.StartProcessing(this), "GIF splitting");
+            await ExecuteWithErrorHandling(() => GifProcessor.StartProcessing(this));
         }
 
         private async void btnResizeGif766_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(() => GifProcessor.ResizeGifTo766(this), "GIF resizing");
+            await ExecuteWithErrorHandling(() => GifProcessor.ResizeGifTo766(this));
         }
 
         private async void btnWriteTailByte_Click(object sender, EventArgs e)
@@ -163,7 +169,7 @@ namespace GifProcessorApp
             {
                 GifProcessor.WriteTailByteForMultipleGifs(this);
                 return Task.CompletedTask;
-            }, "tail byte modification");
+            });
         }
 
         private async void btnRestoreTailByte_Click(object sender, EventArgs e)
@@ -172,7 +178,7 @@ namespace GifProcessorApp
             {
                 GifProcessor.RestoreTailByteForMultipleGifs(this);
                 return Task.CompletedTask;
-            }, "tail byte restoration");
+            });
         }
 
         private async void btnSplitGIFWithReducedPalette_Click(object sender, EventArgs e)
@@ -188,12 +194,12 @@ namespace GifProcessorApp
                             dialog.SelectedFilePaths);
                     }
                 }
-            }, "five GIF merge and split");
+            });
         }
 
         private async void btnMp4ToGif_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.ConvertMp4ToGif(this), "MP4 to GIF conversion");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.ConvertMp4ToGif(this));
         }
 
         private async void btnMerge2to5GifToOne_Click(object sender, EventArgs e)
@@ -207,7 +213,7 @@ namespace GifProcessorApp
                         await GifProcessor.MergeMultipleGifs(dialog.SelectedFilePaths, dialog.OutputFilePath, this);
                     }
                 }
-            }, "GIF merge");
+            });
         }
 
         private async void btnConcatenateGifs_Click(object sender, EventArgs e)
@@ -221,107 +227,107 @@ namespace GifProcessorApp
                         await GifProcessor.ConcatenateGifs(this, dialog.Settings);
                     }
                 }
-            }, "GIF concatenation");
+            });
         }
 
         private async void btnGridMosaic_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.GridMosaic(this), "grid mosaic");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.GridMosaic(this));
         }
 
         private async void btnSlotMachineStatic_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.SlotMachineStaticImage(this), "slot machine (image)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.SlotMachineStaticImage(this));
         }
 
         private async void btnSlotMachineGif_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.SlotMachineGif(this), "slot machine (GIF)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.SlotMachineGif(this));
         }
 
         private async void btnQuicksandStatic_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.QuicksandStaticImage(this), "quicksand (image)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.QuicksandStaticImage(this));
         }
 
         private async void btnQuicksandGif_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.QuicksandGif(this), "quicksand (GIF)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.QuicksandGif(this));
         }
 
         private async void btnRippleStatic_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.RippleStaticImage(this), "water ripple (image)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.RippleStaticImage(this));
         }
 
         private async void btnRippleGif_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.RippleGif(this), "water ripple (GIF)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.RippleGif(this));
         }
 
         private async void btnWindStatic_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.WindStaticImage(this), "wind sway (image)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.WindStaticImage(this));
         }
 
         private async void btnWindGif_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.WindGif(this), "wind sway (GIF)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.WindGif(this));
         }
 
         private async void btnRainStatic_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.RainStaticImage(this), "rain overlay (image)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.RainStaticImage(this));
         }
 
         private async void btnRainGif_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.RainGif(this), "rain overlay (GIF)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.RainGif(this));
         }
 
         private async void btnWaterStatic_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.WaterStaticImage(this), "water fill (image)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.WaterStaticImage(this));
         }
 
         private async void btnWaterGif_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.WaterGif(this), "water fill (GIF)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.WaterGif(this));
         }
 
         private async void btnMorphTransition_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.MorphTransition(this), "morph transition (A→B)");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.MorphTransition(this));
         }
 
         private async void btnGifsicleSingle_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.OptimizeSingleGif(this), "gifsicle optimization");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.OptimizeSingleGif(this));
         }
 
         private async void btnAutoFitSize_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.AutoFitGifsToSize(this), "auto-fit to size");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.AutoFitGifsToSize(this));
         }
 
         private async void btnReverseGIF_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.ReverseGif(this), "GIF reversal");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.ReverseGif(this));
         }
 
         private async void btnScrollStaticImage_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.ScrollStaticImage(this), "static image scroll");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.ScrollStaticImage(this));
         }
 
         private async void btnScrollAnimatedGif_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(async () => await GifProcessor.ScrollAnimatedGif(this), "animated GIF scroll");
+            await ExecuteWithErrorHandling(async () => await GifProcessor.ScrollAnimatedGif(this));
         }
 
         private async void btnOverlayGIF_Click(object sender, EventArgs e)
         {
-            await ExecuteWithErrorHandling(() => GifProcessor.OverlayGif(this), "GIF overlay");
+            await ExecuteWithErrorHandling(() => GifProcessor.OverlayGif(this));
         }
 
         private async void btnResizeNfpsGIF_Click(object sender, EventArgs e)
@@ -331,31 +337,13 @@ namespace GifProcessorApp
                 using var dialog = new ResizeNfpsGifDialog();
                 dialog.ShowDialog(this);
                 return Task.CompletedTask;
-            }, "GIF resize / re-FPS");
-        }
-
-        private void label2_Click(object sender, EventArgs e)
-        {
-
+            });
         }
 
         private void radioBtnDNone_Click(object sender, EventArgs e) => DitherMethod = 0;
         private void radioBtnDro64_Click(object sender, EventArgs e) => DitherMethod = 1;
         private void radioBtnDo8_Click(object sender, EventArgs e) => DitherMethod = 2;
         private void radioBtnDDefault_Click(object sender, EventArgs e) => DitherMethod = 3;
-
-        public void ForceThemeRefresh()
-        {
-            _isDarkMode = WindowsThemeManager.IsDarkModeEnabled();
-            ApplyCurrentTheme();
-        }
-
-        private void ToggleThemeForTesting()
-        {
-            // This is just for testing - normally theme comes from Windows settings
-            _isDarkMode = !_isDarkMode;
-            ApplyCurrentTheme();
-        }
 
         /// <summary>
         /// Switch language for testing purposes
@@ -372,8 +360,7 @@ namespace GifProcessorApp
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to switch language: {ex.Message}", "Language Switch Error",
-                               MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ShowError(ex);
             }
         }
 
@@ -404,6 +391,10 @@ namespace GifProcessorApp
                 radioBtnDro64.Text = SteamGifCropper.Properties.Resources.Radio_ro64;
                 radioBtnDNone.Text = SteamGifCropper.Properties.Resources.Radio_None;
                 chkGifsicle.Text = SteamGifCropper.Properties.Resources.CheckBox_GifsicleOptimization;
+                label2.Text = SteamGifCropper.Properties.Resources.Label_Lossy;
+                label3.Text = SteamGifCropper.Properties.Resources.Label_Palette;
+                label4.Text = SteamGifCropper.Properties.Resources.Label_Optimize;
+                groupDither.Text = SteamGifCropper.Properties.Resources.Group_Dither;
                 lblGifsicleMinKB.Text = SteamGifCropper.Properties.Resources.Label_GifsicleMinKB;
                 lblGifsicleTimeout.Text = SteamGifCropper.Properties.Resources.Label_GifsicleTimeout;
                 btnGifsicleSingle.Text = SteamGifCropper.Properties.Resources.Button_GifsicleSingle;
@@ -441,12 +432,18 @@ namespace GifProcessorApp
 
                 this.Text = "Steam GIF Cropper"; // Keep main title in English
 
-                if (lblStatus.Text == "Ready" || lblStatus.Text == "就緒" || lblStatus.Text == "準備完了")
+                // A status left over from startup or a finished operation follows the language too.
+                if (lblStatus.Text is "Ready" or "就緒" or "準備完了")
                 {
                     GifProcessor.SetStatusText(this, SteamGifCropper.Properties.Resources.Status_Ready);
                 }
+                else if (lblStatus.Text is "Idle." or "閒置" or "待機中")
+                {
+                    GifProcessor.SetStatusText(this, SteamGifCropper.Properties.Resources.Status_Idle);
+                }
 
                 UpdateResourceLimitLabel();
+                DialogLayout.FitContainer(panelGifsicle);
 
                 this.Invalidate(true);
                 this.Update();

@@ -87,6 +87,7 @@ namespace GifProcessorApp
             // positions to the native size (once) and invalidate the cached picker preview.
             chkKeepSize.CheckedChanged += (s, e) => { _pickKey = null; MaybeRandomizeForNativeSize(); };
             UpdateUIText();
+            DialogLayout.FitLabels(this);
             ApplyTheme();
         }
 
@@ -302,7 +303,7 @@ namespace GifProcessorApp
             };
             if (sfd.ShowDialog() == DialogResult.OK)
             {
-                txtOutputPath.Text = sfd.FileName;
+                DialogHelpers.SetConfirmedOutput(txtOutputPath, sfd.FileName);
             }
         }
 
@@ -318,6 +319,7 @@ namespace GifProcessorApp
                 MessageBox.Show(this, Resources.ScrollDialog_OutputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            if (!DialogHelpers.ConfirmOutput(this, txtOutputPath, txtInputPath.Text)) return;
             DialogResult = DialogResult.OK;
             Close();
         }
@@ -365,7 +367,7 @@ namespace GifProcessorApp
             if (_nativeRandomized) return;
             if (!chkKeepSize.Checked) return;
             if (string.IsNullOrWhiteSpace(txtInputPath.Text) || !File.Exists(txtInputPath.Text)) return;
-            if (!TryGetSourceSize(out int w, out int h)) return;
+            if (!TryGetSourceSize(txtInputPath.Text, out int w, out int h)) return;
 
             _suppressAutoEnable = true;
             try
@@ -383,13 +385,13 @@ namespace GifProcessorApp
             _nativeRandomized = true;
         }
 
-        // Cheap header-only read of the source's pixel dimensions (no full decode).
-        private bool TryGetSourceSize(out int w, out int h)
+        // Size of the source's canvas (decodes only frame 0).
+        internal static bool TryGetSourceSize(string path, out int w, out int h)
         {
             w = 0; h = 0;
             try
             {
-                var info = new MagickImageInfo(txtInputPath.Text);
+                using var info = DialogHelpers.LoadFirstFrame(path);
                 w = (int)info.Width;
                 h = (int)info.Height;
                 return w > 0 && h > 0;
@@ -415,9 +417,9 @@ namespace GifProcessorApp
         }
 
         // Decodes only frame 0 (fast — no full coalesce) and resizes to 766 unless keeping native size.
-        private static Bitmap RenderCanvasFrame0(string path, bool keepSize, out int width, out int height)
+        internal static Bitmap RenderCanvasFrame0(string path, bool keepSize, out int width, out int height)
         {
-            using var img = new MagickImage(path); // first frame only
+            using var img = DialogHelpers.LoadFirstFrame(path);
             uint w = img.Width;
             if (!keepSize && w != 766 && w != 774)
             {
@@ -472,7 +474,7 @@ namespace GifProcessorApp
             lblDuration = new Label { Location = new Point(14, 114), Size = new Size(100, 20), Text = "Duration" };
             numDuration = MakeNum(116, 112, 56, 2, 0.10m, 30.00m, 0.25m, 4.00m);
             lblFps = new Label { Location = new Point(178, 114), Size = new Size(34, 20), Text = "FPS" };
-            numFps = MakeNum(214, 112, 46, 0, 5m, 60m, 1m, 20m);
+            numFps = MakeNum(214, 112, 46, 0, 5m, GifTiming.MaxFps, 1m, 20m);
             cmbGifPlayMode = new ComboBox { Location = new Point(266, 112), Size = new Size(200, 23), DropDownStyle = ComboBoxStyle.DropDownList };
 
             // Medium A

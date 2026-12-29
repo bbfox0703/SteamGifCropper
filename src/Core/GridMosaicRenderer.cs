@@ -73,10 +73,12 @@ namespace GifProcessorApp
             return layer;
         }
 
-        // Punches (Transparent) or draws (Solid) the grid onto one already-composed part frame.
-        public static void ApplyGridLayer(IMagickImage<byte> frame, IMagickImage<byte> gridLayer, GridLineStyle style)
+        // Punches (Transparent) or draws (Solid) the grid of one slot onto a frame, x pixels from its left.
+        public static void ApplyGridLayer(IMagickImage<byte> frame, IMagickImage<byte> gridLayer, int x, GridLineStyle style)
         {
-            frame.Composite(gridLayer, 0, 0,
+            // Without an alpha channel DstOut would paint the lines black instead of punching holes.
+            if (style == GridLineStyle.Transparent) frame.Alpha(AlphaAction.Set);
+            frame.Composite(gridLayer, x, 0,
                 style == GridLineStyle.Transparent ? CompositeOperator.DstOut : CompositeOperator.Over);
         }
     }

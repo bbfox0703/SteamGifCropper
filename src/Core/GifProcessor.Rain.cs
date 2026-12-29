@@ -34,7 +34,7 @@ namespace GifProcessorApp
             await RunRain(mainForm, dialog.BuildSettings(true));
         }
 
-        private static async Task RunRain(GifToolMainForm mainForm, RainSettings settings)
+        internal static async Task RunRain(GifToolMainForm mainForm, RainSettings settings)
         {
             mainForm.Enabled = false;
             SetProgressRange(mainForm, 0, 100);
@@ -61,7 +61,7 @@ namespace GifProcessorApp
                     // frozen / static add the rain frames).
                     int outFrames = (settings.IsGif && settings.PlayGifDuringRain)
                         ? source.Count
-                        : (int)Math.Round(Math.Max(0.1, settings.DurationSeconds) * Math.Max(1, settings.Fps)) + (settings.IsGif ? source.Count : 0);
+                        : SynthesisedFrameCount(settings.DurationSeconds, settings.Fps) + (settings.IsGif ? source.Count : 0);
                     if (!ConfirmLargeCanvas(mainForm, Math.Max(source.Count, outFrames), width, source[0].Height))
                     {
                         canceled = true;
@@ -104,18 +104,16 @@ namespace GifProcessorApp
         private static MagickImageCollection BuildRainAnimation(GifToolMainForm mainForm,
             MagickImageCollection source, RainSettings settings)
         {
-            int srcTicks = (int)source[0].AnimationTicksPerSecond;
-            if (srcTicks <= 0) srcTicks = 100;
             int w = (int)source[0].Width;
             int h = (int)source[0].Height;
             RainParams rain = settings.ToParams(w, h);
 
             if (settings.IsGif && settings.PlayGifDuringRain)
             {
-                return BuildRainPlayAlong(mainForm, source, settings, rain, srcTicks);
+                return BuildRainPlayAlong(mainForm, source, settings, rain);
             }
 
-            return BuildRainFrozenThenPlay(mainForm, source, settings, rain, srcTicks);
+            return BuildRainFrozenThenPlay(mainForm, source, settings, rain);
         }
 
         // Output length == source GIF length, native frame timing preserved. Rain is drawn onto each live
@@ -123,116 +121,44 @@ namespace GifProcessorApp
         // pass through as the plain GIF. The streaks move with absolute time, so the rain is continuous;
         // the optional fade-out empties the rain over the last FadeOutSeconds of the window.
         private static MagickImageCollection BuildRainPlayAlong(GifToolMainForm mainForm,
-            MagickImageCollection source, RainSettings settings, RainParams rain, int srcTicks)
+            MagickImageCollection source, RainSettings settings, RainParams rain)
         {
-            int n = source.Count;
-            double duration = settings.DurationSeconds;
-            if (duration < 0.1) duration = 0.1;
             int w = (int)source[0].Width;
             int h = (int)source[0].Height;
+            double[] startSec = FrameStartSeconds(source, out double gifSeconds);
+            var (winStart, winDur) = GifEffectWindow.Clamp(settings.EffectStartSeconds,
+                Math.Max(0.1, settings.DurationSeconds), gifSeconds);
 
-            double[] startSec = new double[n];
-            double acc = 0.0;
-            for (int i = 0; i < n; i++)
-            {
-                startSec[i] = acc;
-                acc += (double)source[i].AnimationDelay / srcTicks;
-            }
-            double gifSeconds = acc;
-
-            var (winStart, winDur) = GifEffectWindow.Clamp(settings.EffectStartSeconds, duration, gifSeconds);
-
-            var result = new MagickImageCollection();
-            int built = 0;
-            for (int i = 0; i < n; i++)
+            return BuildPlayAlong(mainForm, SteamGifCropper.Properties.Resources.Status_RainBuilding, source, i =>
             {
                 double te = startSec[i] - winStart; // time within the effect window
-                MagickImage frame;
-                if (te >= 0.0 && te < winDur && RainField.AnyRainActive(te, winDur, settings.FadeOut, settings.FadeOutSeconds))
+                if (te < 0.0 || te >= winDur || !RainField.AnyRainActive(te, winDur, settings.FadeOut, settings.FadeOutSeconds))
                 {
-                    double alpha = RainField.FadeAlpha(te, winDur, settings.FadeOut, settings.FadeOutSeconds);
-                    RainStreak[] streaks = RainField.Streaks(startSec[i], w, h, rain);
-                    frame = RainRenderer.RenderFrame(source[i], streaks, alpha);
+                    return source[i].Clone();
                 }
-                else
-                {
-                    frame = (MagickImage)source[i].Clone();
-                }
-                frame.ResetPage();
-                frame.AnimationDelay = source[i].AnimationDelay;
-                frame.AnimationTicksPerSecond = srcTicks;
-                frame.GifDisposeMethod = GifDisposeMethod.Background;
-                result.Add(frame);
-
-                if (++built % 5 == 0 || built == n)
-                {
-                    SetProgressBar(mainForm.pBarTaskStatus, built * 100 / n, 100);
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_RainBuilding);
-                }
-            }
-
-            return result;
+                double alpha = RainField.FadeAlpha(te, winDur, settings.FadeOut, settings.FadeOutSeconds);
+                return RainRenderer.RenderFrame(source[i], RainField.Streaks(startSec[i], w, h, rain), alpha);
+            });
         }
 
         // Rain over a frozen frame 0 (or the static image) for `Duration` seconds at the chosen FPS. For a
         // GIF this is followed by the full source GIF played at its native timing (output length ==
         // Duration + GIF length); for a static image there is no play phase (output length == Duration).
         private static MagickImageCollection BuildRainFrozenThenPlay(GifToolMainForm mainForm,
-            MagickImageCollection source, RainSettings settings, RainParams rain, int srcTicks)
+            MagickImageCollection source, RainSettings settings, RainParams rain)
         {
-            int fps = Math.Max(1, settings.Fps);
-            int delay = Math.Max(1, (int)Math.Round(100.0 / fps));
-
-            double duration = settings.DurationSeconds;
-            if (duration < 0.1) duration = 0.1;
-            int rainFrames = Math.Max(1, (int)Math.Round(duration * fps));
-            int playFrames = settings.IsGif ? source.Count : 0;
-            int totalFrames = rainFrames + playFrames;
             int w = (int)source[0].Width;
             int h = (int)source[0].Height;
+            double duration = Math.Max(0.1, settings.DurationSeconds);
+            int fps = GifTiming.ClampFps(settings.Fps);
 
-            var result = new MagickImageCollection();
-            int built = 0;
-
-            // Phase 1: rain over the frozen first frame.
-            for (int f = 0; f < rainFrames; f++)
+            return BuildEffectThenPlay(mainForm, SteamGifCropper.Properties.Resources.Status_RainBuilding, source, settings.IsGif,
+                SynthesisedFrameCount(duration, fps), fps, f =>
             {
                 double t = (double)f / fps;
                 double alpha = RainField.FadeAlpha(t, duration, settings.FadeOut, settings.FadeOutSeconds);
-                RainStreak[] streaks = RainField.Streaks(t, w, h, rain);
-                var frame = RainRenderer.RenderFrame(source[0], streaks, alpha);
-                frame.AnimationDelay = (uint)delay;
-                frame.AnimationTicksPerSecond = 100;
-                frame.GifDisposeMethod = GifDisposeMethod.Background;
-                result.Add(frame);
-
-                if (++built % 5 == 0 || built == totalFrames)
-                {
-                    SetProgressBar(mainForm.pBarTaskStatus, built * 100 / totalFrames, 100);
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_RainBuilding);
-                }
-            }
-
-            // Phase 2 (GIF only): play the full source GIF at native timing after the rain frames.
-            if (settings.IsGif)
-            {
-                foreach (var srcFrame in source)
-                {
-                    var play = (MagickImage)srcFrame.Clone();
-                    play.ResetPage();
-                    play.AnimationTicksPerSecond = srcTicks;
-                    play.GifDisposeMethod = GifDisposeMethod.Background;
-                    result.Add(play);
-
-                    if (++built % 5 == 0 || built == totalFrames)
-                    {
-                        SetProgressBar(mainForm.pBarTaskStatus, built * 100 / totalFrames, 100);
-                        SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_RainBuilding);
-                    }
-                }
-            }
-
-            return result;
+                return RainRenderer.RenderFrame(source[0], RainField.Streaks(t, w, h, rain), alpha);
+            });
         }
 
         #endregion

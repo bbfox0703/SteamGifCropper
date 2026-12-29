@@ -60,6 +60,8 @@ namespace GifProcessorApp
             int step = Math.Max(1, options.LossyStep);
             int maxLossy = Math.Max(0, options.MaxLossy / step * step); // align to step grid
 
+            int maxAttempts = Math.Max(1, options.MaxAttempts);
+
             int attempts = 0;
             FitResult smallest = null; // smallest result seen overall (fallback if target unreachable)
 
@@ -87,7 +89,7 @@ namespace GifProcessorApp
                 {
                     smallest = result;
                 }
-                progress?.Report((attempts, options.MaxAttempts, result.Bytes,
+                progress?.Report((attempts, maxAttempts, result.Bytes,
                     string.Format("colors={0}, lossy={1} -> {2} KB", colors, lossy, result.Bytes / 1024)));
                 return result;
             }
@@ -95,18 +97,29 @@ namespace GifProcessorApp
             // Phase 1: highest color count (quality-first) that fits at maximum lossy. Testing at
             // max lossy yields the smallest size for each color level, so it correctly decides which
             // color levels are feasible at all.
+            // The top of the ladder is tried first, the rest is binary-searched. If nothing has fitted by the
+            // last attempt, it goes to the most aggressive entry, so a small budget still meets a reachable
+            // target.
+            int[] ladder = options.ColorLadder;
             int feasibleColors = -1;
             FitResult feasibleAtMaxLossy = null;
-            foreach (int colors in options.ColorLadder)
+            int lo = 0, hi = ladder.Length - 1, next = 0;
+            while (lo <= hi && attempts < maxAttempts)
             {
-                if (attempts >= options.MaxAttempts) break;
-                var r = await Try(colors, maxLossy);
+                bool lastChance = attempts > 0 && attempts == maxAttempts - 1 && feasibleAtMaxLossy == null;
+                int index = lastChance ? hi : next;
+                var r = await Try(ladder[index], maxLossy);
                 if (r.TargetMet)
                 {
-                    feasibleColors = colors;
+                    feasibleColors = ladder[index];
                     feasibleAtMaxLossy = r;
-                    break;
+                    hi = index - 1;
                 }
+                else
+                {
+                    lo = index + 1;
+                }
+                next = (lo + hi) / 2;
             }
 
             if (feasibleColors < 0)
@@ -122,7 +135,7 @@ namespace GifProcessorApp
             int loIdx = 0;
             int hiIdx = maxLossy / step;
             FitResult best = feasibleAtMaxLossy;
-            while (loIdx < hiIdx && attempts < options.MaxAttempts)
+            while (loIdx < hiIdx && attempts < maxAttempts)
             {
                 int midIdx = (loIdx + hiIdx) / 2; // strictly < hiIdx, so maxLossy is never re-tested
                 var r = await Try(feasibleColors, midIdx * step);

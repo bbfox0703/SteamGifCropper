@@ -52,6 +52,7 @@ namespace GifProcessorApp
             pnlColorPreview.BackColor = LineColor;
             OnLineStyleChanged(null, EventArgs.Empty);
             UpdateUIText();
+            DialogLayout.FitLabels(this);
             ApplyTheme();
         }
 
@@ -80,9 +81,14 @@ namespace GifProcessorApp
             };
             if (ofd.ShowDialog() == DialogResult.OK)
             {
-                txtInputPath.Text = ofd.FileName;
-                DetectDimensions(ofd.FileName);
+                SelectInput(ofd.FileName);
             }
+        }
+
+        internal void SelectInput(string path)
+        {
+            txtInputPath.Text = path;
+            DetectDimensions(path);
         }
 
         private void DetectDimensions(string path)

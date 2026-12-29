@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace GifProcessorApp
 {
@@ -45,7 +47,6 @@ namespace GifProcessorApp
         public double RainIntensity { get; set; } = 30.0;        // number of drops over the window
         public double DropSizeVariationPct { get; set; } = 40.0; // +/- variation of each drop's max radius
         public double SpreadRadius { get; set; } = 90.0;         // px: base max puddle radius
-        public double SpreadVariationPct { get; set; } = 40.0;   // (reserved) extra growth variation
         public double SoftEdge { get; set; } = 8.0;              // px feather of the puddle edge
 
         // Tile-flip style (Divisions is also reused by the jigsaw style for the piece count).
@@ -128,27 +129,80 @@ namespace GifProcessorApp
         }
     }
 
-    // Pure timeline math for the morph (linked into the test project; GifProcessor.Morph uses it to size
-    // the phases). The defining identity is total = preRoll + bDur whenever morph <= bDur.
+    // One output frame of the morph. A frame with both indices is part of the morph window, at Progress
+    // (0..1) and ElapsedSeconds into it; otherwise it is a plain copy of the one clip it names.
+    public readonly record struct MorphFrame(int IndexA, int IndexB, int DelayCs, double Progress = 0.0, double ElapsedSeconds = 0.0)
+    {
+        public const int None = -1;
+    }
+
+    // Pure timeline math for the morph: A alone for the pre-roll (its last frame is held if A is shorter),
+    // the morph window, then the rest of B. Total length = pre-roll + B's length. A still image as B is
+    // held for the morph plus StillHoldSeconds.
     public static class MorphTimeline
     {
-        // Clamp the morph length so it never exceeds B's length (no point morphing past the end of B).
-        public static double ClampMorph(double morphSeconds, double bDur)
+        private const double StillHoldSeconds = 1.0;
+
+        public static List<MorphFrame> Build(IReadOnlyList<int> aDelaysCs, IReadOnlyList<int> bDelaysCs,
+            double preRollSeconds, double morphSeconds, int fps)
         {
-            double m = morphSeconds;
-            if (m < 0.0) m = 0.0;
-            if (m > bDur) m = bDur;
-            return m;
+            fps = GifTiming.ClampFps(fps);
+            int preRoll = ToCs(preRollSeconds);
+            int morph = ToCs(morphSeconds);
+            if (bDelaysCs.Count == 1)
+            {
+                bDelaysCs = new[] { Math.Max(bDelaysCs[0], morph + ToCs(StillHoldSeconds)) };
+            }
+            morph = (int)Math.Min(morph, bDelaysCs.Sum(d => (long)d)); // no point morphing past the end of B
+
+            var frames = new List<MorphFrame>();
+
+            // Appends the part of a source frame that falls inside a phase. A sliver too short to be played
+            // at its real delay is given to the frame before it.
+            void AddPart(MorphFrame frame, int fullDelay)
+            {
+                if (frames.Count > 0 && frame.DelayCs < fullDelay && frame.DelayCs < GifTiming.MinDelayCs)
+                    ExtendLast(frame.DelayCs);
+                else
+                    frames.Add(frame);
+            }
+
+            void ExtendLast(int cs) => frames[^1] = frames[^1] with { DelayCs = frames[^1].DelayCs + cs };
+
+            int elapsed = 0;
+            for (int i = 0; i < aDelaysCs.Count && elapsed < preRoll; i++)
+            {
+                int delay = Math.Min(aDelaysCs[i], preRoll - elapsed);
+                AddPart(new MorphFrame(i, MorphFrame.None, delay), aDelaysCs[i]);
+                elapsed += delay;
+            }
+            if (elapsed < preRoll) ExtendLast(preRoll - elapsed);
+
+            int n = Math.Max(1, (int)Math.Round(morph * fps / 100.0));
+            elapsed = 0;
+            for (int k = 0; k < n; k++)
+            {
+                int delay = GifTiming.FrameDelayCs(k, fps);
+                frames.Add(new MorphFrame(
+                    GifTiming.FrameIndexAt(aDelaysCs, (long)preRoll + elapsed, loop: false),
+                    GifTiming.FrameIndexAt(bDelaysCs, elapsed, loop: false),
+                    delay, n == 1 ? 1.0 : (double)k / (n - 1), elapsed / 100.0));
+                elapsed += delay;
+            }
+
+            // B continues from exactly where the morph left it, possibly in the middle of a frame.
+            int morphEnd = elapsed;
+            int end = 0;
+            for (int i = 0; i < bDelaysCs.Count; i++)
+            {
+                int start = end;
+                end += bDelaysCs[i];
+                if (end <= morphEnd) continue;
+                AddPart(new MorphFrame(MorphFrame.None, i, end - Math.Max(start, morphEnd)), bDelaysCs[i]);
+            }
+            return frames;
         }
 
-        // Total output length (seconds): preRoll(A) + morph + remaining(B).
-        public static double TotalSeconds(double preRoll, double morphSeconds, double aDur, double bDur)
-        {
-            double pr = preRoll < 0.0 ? 0.0 : preRoll;
-            double m = ClampMorph(morphSeconds, bDur);
-            double remB = bDur - m;
-            if (remB < 0.0) remB = 0.0;
-            return pr + m + remB; // == pr + bDur for m <= bDur
-        }
+        private static int ToCs(double seconds) => (int)Math.Round(Math.Max(0.0, seconds) * 100.0);
     }
 }

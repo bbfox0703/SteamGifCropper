@@ -67,11 +67,68 @@ public class BrickFieldTests
     }
 
     [Fact]
+    public void Planks_MorePiecesThanPixels_StillTileTheAxis()
+    {
+        var planks = BrickField.Planks(1.0, Params(pieces: 30), 12);
+        Assert.Equal(Enumerable.Range(0, 12), planks.Select(p => p.SliceStart).Order());
+        Assert.All(planks, p => Assert.Equal(1, p.SliceLen));
+    }
+
+    [Fact]
     public void IsVertical_MatchesDirection()
     {
         Assert.True(BrickField.IsVertical(BrickDirection.Down));
         Assert.True(BrickField.IsVertical(BrickDirection.Up));
         Assert.False(BrickField.IsVertical(BrickDirection.Left));
         Assert.False(BrickField.IsVertical(BrickDirection.Right));
+    }
+
+    // One plank as long as the 100 px canvas lands at t = 0.9; halfway through the fall it has covered a quarter.
+    [Theory]
+    [InlineData(BrickDirection.Down, -100, -75)]
+    [InlineData(BrickDirection.Right, -100, -75)]
+    [InlineData(BrickDirection.Up, 100, 75)]
+    [InlineData(BrickDirection.Left, 100, 75)]
+    public void Plank_AcceleratesInFromTheOppositeEdge(BrickDirection direction, int start, int halfway)
+    {
+        int PositionAt(double t) => BrickField.Planks(t, Params(direction, 1), 100)[0].CurrentPos;
+        Assert.Equal(start, PositionAt(0.0));
+        Assert.Equal(halfway, PositionAt(0.45));
+        Assert.Equal(0, PositionAt(0.9));
+    }
+
+    /// <summary>Distances of a plank from its slot after it first touched it (sampled every 1/1000 of the morph).</summary>
+    private static int[] Rebound(BrickParams p, int plank) => Enumerable.Range(0, 1001)
+        .Select(i => BrickField.Planks(i / 1000.0, p, 400)[plank])
+        .SkipWhile(b => b.CurrentPos != b.SliceStart)
+        .Select(b => b.SliceStart - b.CurrentPos).ToArray();
+
+    [Theory]
+    [InlineData(BrickDirection.Down, 1)]
+    [InlineData(BrickDirection.Up, -1)]
+    public void Bounce_LiftsThePlankOffTheStack_AndNeverIntoIt(BrickDirection direction, int away)
+    {
+        int[] gap = Rebound(Params(direction, 5), 0).Select(g => g * away).ToArray();
+        Assert.True(gap.Max() > 0, "no bounce");
+        Assert.True(gap.Min() >= 0, "sank into the stack");
+        Assert.Equal(0, gap[^1]);
+    }
+
+    [Fact]
+    public void Bounce_FollowsHardnessWeightAndGravity()
+    {
+        BrickParams With(double hardness, double weight, double gravity)
+        {
+            var p = Params(pieces: 5);
+            (p.Hardness, p.Weight, p.Gravity) = (hardness, weight, gravity);
+            return p;
+        }
+
+        int normal = Rebound(With(0.5, 1, 9.8), 0).Sum();
+        Assert.True(Rebound(With(1.0, 1, 9.8), 0).Sum() > normal);
+        Assert.True(Rebound(With(0.5, 10, 9.8), 0).Sum() < normal);
+        Assert.True(Rebound(With(0.5, 1, 1.6), 0).Sum() < normal);
+        Assert.All(Rebound(With(0.0, 1, 9.8), 0), g => Assert.Equal(0, g));
+        Assert.All(Rebound(With(1.0, 1, 9.8), 4), g => Assert.Equal(0, g)); // the last one closes the picture at once
     }
 }

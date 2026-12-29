@@ -41,6 +41,8 @@ namespace GifProcessorApp
     // rain field and the motion loops seamlessly. The look is a translucent overlay of slanted streaks.
     public static class RainField
     {
+        private const double MaxLengthFactor = 1.3; // each drop's length is 0.7..1.3 x StreakLength
+
         // Deterministic pseudo-random value in [0,1) for drop i / channel salt / seed. No RNG state, so
         // Streaks() stays pure and reproducible run-to-run.
         public static double Hash01(int i, int salt, int seed)
@@ -88,28 +90,34 @@ namespace GifProcessorApp
             return FadeAlpha(te, winDur, fadeOut, fadeSeconds) > 0.0;
         }
 
-        // The streaks for absolute time t (seconds). Heads wrap over the canvas (+ a small top margin so
-        // drops enter from above); each streak trails back along its velocity by StreakLength.
+        // The streaks for absolute time t (seconds). Each streak trails back along its velocity by
+        // StreakLength. Heads wrap over the canvas plus a small top margin (drops enter from above) plus
+        // the longest tail, so a streak leaves the canvas completely before it wraps.
         public static RainStreak[] Streaks(double t, int w, int h, RainParams p)
         {
             int count = p.Count < 0 ? 0 : p.Count;
             var list = new RainStreak[count];
-            double width = Math.Max(1.0, w);
+            double speed = Math.Sqrt(p.WindX * p.WindX + p.FallSpeed * p.FallSpeed);
+            double ux = speed > 1e-6 ? p.WindX / speed : 0.0;
+            double uy = speed > 1e-6 ? p.FallSpeed / speed : 1.0;
+            double maxLength = p.StreakLength * MaxLengthFactor;
+            double tailX = maxLength * Math.Abs(ux);
+            double tailY = maxLength * Math.Abs(uy);
+
             const double margin = 40.0;
-            double height = Math.Max(1.0, h + margin); // wrap height; streaks start above the top
+            double width = Math.Max(1.0, w + tailX);
+            double height = Math.Max(1.0, h + margin + tailY);
+            double left = ux < 0.0 ? -tailX : 0.0;
             for (int i = 0; i < count; i++)
             {
                 double rx = Hash01(i, 1, p.Seed);
                 double rp = Hash01(i, 2, p.Seed);
                 double rs = 0.7 + 0.6 * Hash01(i, 3, p.Seed); // speed factor 0.7..1.3
-                double rl = 0.7 + 0.6 * Hash01(i, 4, p.Seed); // length factor
+                double rl = 0.7 + (MaxLengthFactor - 0.7) * Hash01(i, 4, p.Seed);
                 double vy = p.FallSpeed * rs;
                 double vx = p.WindX * rs;
                 double headY = Mod(rp * height + t * vy, height) - margin;
-                double headX = Mod(rx * width + t * vx, width);
-                double speed = Math.Sqrt(vx * vx + vy * vy);
-                double ux = speed > 1e-6 ? vx / speed : 0.0;
-                double uy = speed > 1e-6 ? vy / speed : 1.0;
+                double headX = Mod(rx * width + t * vx, width) + left;
                 double len = p.StreakLength * rl;
                 list[i] = new RainStreak(headX, headY, headX - ux * len, headY - uy * len);
             }

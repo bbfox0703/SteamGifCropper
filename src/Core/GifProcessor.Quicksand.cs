@@ -1,18 +1,7 @@
-using FFMpegCore;
-using FFMpegCore.Exceptions;
-using FFMpegCore.Pipes;
 using ImageMagick;
-using ImageMagick.Drawing;
 using SteamGifCropper;
 using SteamGifCropper.Properties;
 using System;
-using System.Collections.Generic;
-using System.Configuration;
-using System.Diagnostics;
-using System.Drawing;
-using System.IO;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -46,7 +35,7 @@ namespace GifProcessorApp
             await RunQuicksand(mainForm, BuildQuicksandSettings(dialog, true));
         }
 
-        private static QuicksandSettings BuildQuicksandSettings(QuicksandDialog dialog, bool isGif)
+        internal static QuicksandSettings BuildQuicksandSettings(QuicksandDialog dialog, bool isGif)
         {
             return new QuicksandSettings
             {
@@ -68,7 +57,7 @@ namespace GifProcessorApp
             };
         }
 
-        private static async Task RunQuicksand(GifToolMainForm mainForm, QuicksandSettings settings)
+        internal static async Task RunQuicksand(GifToolMainForm mainForm, QuicksandSettings settings)
         {
             mainForm.Enabled = false;
             SetProgressRange(mainForm, 0, 100);
@@ -100,7 +89,7 @@ namespace GifProcessorApp
                     // the GIF length; flow-then-play / static add the flow frames).
                     int outFrames = (settings.IsGif && settings.PlayGifDuringFlow)
                         ? source.Count
-                        : (int)Math.Round(Math.Max(0.1, settings.DurationSeconds) * Math.Max(1, settings.Fps)) + (settings.IsGif ? source.Count : 0);
+                        : SynthesisedFrameCount(settings.DurationSeconds, settings.Fps) + (settings.IsGif ? source.Count : 0);
                     if (!ConfirmLargeCanvas(mainForm, Math.Max(source.Count, outFrames), width, (uint)canvasHeight))
                     {
                         canceled = true;
@@ -144,19 +133,15 @@ namespace GifProcessorApp
         private static MagickImageCollection BuildQuicksandAnimation(GifToolMainForm mainForm,
             MagickImageCollection source, QuicksandSettings settings, int canvasWidth, int canvasHeight)
         {
-            int layers = Math.Max(1, settings.Layers);
-
-            int srcTicks = (int)source[0].AnimationTicksPerSecond;
-            if (srcTicks <= 0) srcTicks = 100;
-
             // Horizontal flow slices the height into stacked rows; vertical slices the width into
-            // side-by-side columns. bandTotal is the dimension the bands divide; the scroll wrap
-            // dimension is the other one (handled per-axis in the build helpers).
+            // side-by-side columns. bandTotal is the dimension the bands divide; wrapLength is the other
+            // one, along which they scroll.
             bool vertical = settings.Axis == QuicksandFlowAxis.Vertical;
             int bandTotal = vertical ? canvasWidth : canvasHeight;
+            int wrapLength = vertical ? canvasHeight : canvasWidth;
+            int layers = Math.Clamp(settings.Layers, 1, bandTotal); // a band is at least 1px
 
-            // Per-band bounds + whole-number revolution counts (the viscous shear gradient). Shared by
-            // both playback models.
+            // Per-band bounds + whole-number revolution counts (the viscous shear gradient).
             var bands = new (int Start, int Size)[layers];
             int[] bandRevs = new int[layers];
             for (int b = 0; b < layers; b++)
@@ -166,186 +151,38 @@ namespace GifProcessorApp
                     settings.MaxRevolutions, settings.FastBand, settings.Viscosity);
             }
 
-            // GIF + "play during flow": the flow is mixed onto the LIVE frames for the first part, then
-            // settles and the GIF keeps playing. Output length == GIF length (like slot machine "play
-            // during spin").
+            // `frame` with every band wrap-scrolled to its position at flow phase t (0 and 1 = aligned).
+            IMagickImage<byte> RenderFlow(IMagickImage<byte> frame, double t)
+            {
+                var canvas = frame.Clone();
+                canvas.ResetPage();
+                for (int b = 0; b < layers; b++)
+                {
+                    int off = QuicksandGeometry.BandOffset(t, bandRevs[b], wrapLength, settings.FlowRight);
+                    if (vertical) RollRegion(canvas, frame, bands[b].Start, 0, bands[b].Size, canvasHeight, 0, off);
+                    else RollRegion(canvas, frame, 0, bands[b].Start, canvasWidth, bands[b].Size, off, 0);
+                }
+                return canvas;
+            }
+
+            // GIF + "play during flow": the flow is mixed onto the LIVE frames inside the [start, duration]
+            // window (clamped to the clip and snapped to frames, so it always returns to aligned), and the
+            // GIF keeps playing. Output length == GIF length (like slot machine "play during spin").
             if (settings.IsGif && settings.PlayGifDuringFlow)
             {
-                return BuildQuicksandPlayDuringFlow(mainForm, source, settings, bands, bandRevs,
-                    canvasWidth, canvasHeight, srcTicks);
+                double[] startSec = FrameStartSeconds(source, out double gifSeconds);
+                var (startFrame, endFrame) = GifEffectWindow.ResolveFrames(startSec, gifSeconds,
+                    settings.StartSeconds, settings.DurationSeconds);
+                return BuildPlayAlong(mainForm, SteamGifCropper.Properties.Resources.Status_QuicksandBuilding, source,
+                    i => RenderFlow(source[i], GifEffectWindow.FramePhase(i, startFrame, endFrame)));
             }
 
             // Static image: flow over the single frame (loops, length == Duration). GIF + "flow, then
             // play": flow over a frozen frame 0, THEN the full GIF plays from frame 0 (output length ==
             // Duration + GIF length, like slot machine "spin, then play").
-            return BuildQuicksandFlowThenPlay(mainForm, source, settings, bands, bandRevs,
-                canvasWidth, canvasHeight, srcTicks);
-        }
-
-        // Crops band [start, start+size) from src along the flow-perpendicular axis (a full-width row
-        // for horizontal flow, a full-height column for vertical), returning a page-reset clone.
-        private static MagickImage CropQuicksandBand(IMagickImage<byte> src, bool vertical, int start, int size,
-            int canvasWidth, int canvasHeight)
-        {
-            var band = (MagickImage)src.Clone();
-            band.Crop(vertical
-                ? new MagickGeometry(start, 0, (uint)size, (uint)canvasHeight)
-                : new MagickGeometry(0, start, (uint)canvasWidth, (uint)size));
-            band.ResetPage();
-            return band;
-        }
-
-        // Wrap-scrolls a band along the flow axis by `off` then composites it back at its band position
-        // and disposes it. Horizontal flow rolls/places on X; vertical on Y.
-        private static void RollAndCompositeBand(MagickImage canvas, MagickImage band, bool vertical,
-            int start, int off)
-        {
-            if (off != 0)
-            {
-                if (vertical) band.Roll(0, off);
-                else band.Roll(off, 0);
-            }
-            if (vertical) canvas.Composite(band, start, 0, CompositeOperator.Over);
-            else canvas.Composite(band, 0, start, CompositeOperator.Over);
-            band.Dispose();
-        }
-
-        // GIF plays on its own timeline; the quicksand flow is mixed onto the LIVE frames for the first
-        // `Duration` seconds, then settles (offset 0) and the GIF keeps playing untouched. Output length
-        // == GIF length. The flow window is capped to the GIF length so it always returns to aligned
-        // within the clip (seamless loop).
-        private static MagickImageCollection BuildQuicksandPlayDuringFlow(GifToolMainForm mainForm,
-            MagickImageCollection source, QuicksandSettings settings,
-            (int Start, int Size)[] bands, int[] bandRevs, int canvasWidth, int canvasHeight, int srcTicks)
-        {
-            int layers = bands.Length;
-            int n = source.Count;
-            bool vertical = settings.Axis == QuicksandFlowAxis.Vertical;
-            int wrapLength = vertical ? canvasHeight : canvasWidth;
-
-            // Cumulative start time (seconds) of each source frame.
-            double[] startSec = new double[n];
-            double acc = 0.0;
-            for (int i = 0; i < n; i++)
-            {
-                startSec[i] = acc;
-                acc += (double)source[i].AnimationDelay / srcTicks;
-            }
-            double gifSeconds = acc;
-
-            // Resolve the [start, duration] window (seconds, 2dp) into a clamped, frame-snapped frame
-            // range. The flow eases in at startFrame and back to aligned at endFrame; outside the
-            // window the frames pass through as the plain GIF.
-            var (startFrame, endFrame) = GifEffectWindow.ResolveFrames(startSec, gifSeconds,
-                settings.StartSeconds, settings.DurationSeconds);
-
-            var result = new MagickImageCollection();
-            int built = 0;
-            for (int i = 0; i < n; i++)
-            {
-                double t = GifEffectWindow.FramePhase(i, startFrame, endFrame);
-
-                var canvas = new MagickImage(MagickColors.Transparent, (uint)canvasWidth, (uint)canvasHeight);
-                for (int b = 0; b < layers; b++)
-                {
-                    var band = CropQuicksandBand(source[i], vertical, bands[b].Start, bands[b].Size, canvasWidth, canvasHeight);
-                    int off = QuicksandGeometry.BandOffset(t, bandRevs[b], wrapLength, settings.FlowRight);
-                    RollAndCompositeBand(canvas, band, vertical, bands[b].Start, off);
-                }
-
-                canvas.AnimationDelay = source[i].AnimationDelay;
-                canvas.AnimationTicksPerSecond = srcTicks;
-                canvas.GifDisposeMethod = GifDisposeMethod.Background;
-                result.Add(canvas);
-
-                if (++built % 5 == 0 || built == n)
-                {
-                    SetProgressBar(mainForm.pBarTaskStatus, built * 100 / n, 100);
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_QuicksandBuilding);
-                }
-            }
-
-            return result;
-        }
-
-        // Flow over a frozen first frame for `Duration` seconds at the chosen FPS. For a GIF this is
-        // followed by the full source GIF played from frame 0 (output length == Duration + GIF length).
-        // For a static image there is no play phase (output length == Duration; it just loops).
-        private static MagickImageCollection BuildQuicksandFlowThenPlay(GifToolMainForm mainForm,
-            MagickImageCollection source, QuicksandSettings settings,
-            (int Start, int Size)[] bands, int[] bandRevs, int canvasWidth, int canvasHeight, int srcTicks)
-        {
-            int layers = bands.Length;
-            int fps = Math.Max(1, settings.Fps);
-            int delay = Math.Max(1, (int)Math.Round(100.0 / fps)); // GIF delay in 1/100 s
-            int flowFrames = Math.Max(1, (int)Math.Round(settings.DurationSeconds * fps));
-            int playFrames = settings.IsGif ? source.Count : 0;
-            int totalFrames = flowFrames + playFrames;
-            bool vertical = settings.Axis == QuicksandFlowAxis.Vertical;
-            int wrapLength = vertical ? canvasHeight : canvasWidth;
-
-            var result = new MagickImageCollection();
-            var frozenBands = new MagickImage[layers];
-            try
-            {
-                // Pre-crop each band from the frozen first frame once (they never change during the flow).
-                for (int b = 0; b < layers; b++)
-                {
-                    frozenBands[b] = CropQuicksandBand(source[0], vertical, bands[b].Start, bands[b].Size, canvasWidth, canvasHeight);
-                }
-
-                int built = 0;
-
-                // Phase 1: flow over the frozen frame 0.
-                for (int f = 0; f < flowFrames; f++)
-                {
-                    double t = flowFrames <= 1 ? 0.0 : (double)f / flowFrames;
-                    var canvas = new MagickImage(MagickColors.Transparent, (uint)canvasWidth, (uint)canvasHeight);
-                    for (int b = 0; b < layers; b++)
-                    {
-                        var band = (MagickImage)frozenBands[b].Clone();
-                        int off = QuicksandGeometry.BandOffset(t, bandRevs[b], wrapLength, settings.FlowRight);
-                        RollAndCompositeBand(canvas, band, vertical, bands[b].Start, off);
-                    }
-                    canvas.AnimationDelay = (uint)delay;
-                    canvas.AnimationTicksPerSecond = 100;
-                    canvas.GifDisposeMethod = GifDisposeMethod.Background;
-                    result.Add(canvas);
-
-                    if (++built % 5 == 0 || built == totalFrames)
-                    {
-                        SetProgressBar(mainForm.pBarTaskStatus, built * 100 / totalFrames, 100);
-                        SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_QuicksandBuilding);
-                    }
-                }
-
-                // Phase 2 (GIF only): play the full source GIF from frame 0 after the flow settles.
-                if (settings.IsGif)
-                {
-                    foreach (var frame in source)
-                    {
-                        var play = (MagickImage)frame.Clone();
-                        play.AnimationTicksPerSecond = srcTicks;
-                        play.GifDisposeMethod = GifDisposeMethod.Background;
-                        result.Add(play);
-
-                        if (++built % 5 == 0 || built == totalFrames)
-                        {
-                            SetProgressBar(mainForm.pBarTaskStatus, built * 100 / totalFrames, 100);
-                            SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_QuicksandBuilding);
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                foreach (var fb in frozenBands)
-                {
-                    fb?.Dispose();
-                }
-            }
-
-            return result;
+            int flowFrames = SynthesisedFrameCount(settings.DurationSeconds, settings.Fps);
+            return BuildEffectThenPlay(mainForm, SteamGifCropper.Properties.Resources.Status_QuicksandBuilding, source, settings.IsGif, flowFrames,
+                settings.Fps, f => RenderFlow(source[0], (double)f / flowFrames));
         }
 
         #endregion

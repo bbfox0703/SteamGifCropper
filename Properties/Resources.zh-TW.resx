@@ -162,6 +162,12 @@
   <data name="Status_Saving" xml:space="preserve">
     <value>正在儲存...</value>
   </data>
+  <data name="Status_SplittingPart" xml:space="preserve">
+    <value>正在切割第 {0}/{1} 部分 - 影格 {2}/{3}</value>
+  </data>
+  <data name="Status_PartSaved" xml:space="preserve">
+    <value>第 {0}/{1} 部分已儲存</value>
+  </data>
   <data name="Status_CoalescingFrames" xml:space="preserve">
     <value>正在合併影格...</value>
   </data>
@@ -186,14 +192,11 @@
   <data name="Status_RestoringTailBytes" xml:space="preserve">
     <value>還原尾端位元組中...</value>
   </data>
-  <data name="Status_ResizingGif" xml:space="preserve">
-    <value>調整GIF #{0}至{1}px寬度...</value>
+  <data name="Status_RestoringTailBytesProgress" xml:space="preserve">
+    <value>還原尾端位元組 {0}/{1}：{2}</value>
   </data>
-  <data name="Status_ResizingGifFrame" xml:space="preserve">
-    <value>調整GIF #{0} - 影格{1}/{2}...</value>
-  </data>
-  <data name="Status_SynchronizingGif" xml:space="preserve">
-    <value>同步GIF #{0}持續時間...</value>
+  <data name="Status_ModifyingTailBytesProgress" xml:space="preserve">
+    <value>修改尾端位元組 {0}/{1}：{2}</value>
   </data>
   <data name="Status_MappingSharedPalette" xml:space="preserve">
     <value>映射到共用調色盤...</value>
@@ -228,14 +231,11 @@
   <data name="Title_FileProcessingError" xml:space="preserve">
     <value>檔案處理錯誤</value>
   </data>
-  <data name="Title_InvalidColorType" xml:space="preserve">
-    <value>無效的顏色類型</value>
+  <data name="Message_PartsOverTarget" xml:space="preserve">
+    <value>自動壓縮後仍大於 {0} KB：</value>
   </data>
   <data name="Message_ProcessingComplete" xml:space="preserve">
     <value>處理完成！</value>
-  </data>
-  <data name="Message_PaletteProcessingComplete" xml:space="preserve">
-    <value>調色盤處理完成！</value>
   </data>
   <data name="Message_FiveGifMergeComplete" xml:space="preserve">
     <value>五個 GIF 檔案已成功合併並分割成 5 個部分！</value>
@@ -247,14 +247,12 @@
   <data name="Message_GifFileCount" xml:space="preserve">
     <value>請選擇 2 到 5 個 GIF 檔案。</value>
   </data>
-  <data name="Message_AnalyzingGifs" xml:space="preserve">
-    <value>分析GIF檔案...</value>
-  </data>
   <data name="Message_MergingGifs" xml:space="preserve">
     <value>正在合併GIF檔案...</value>
   </data>
   <data name="Message_ResizeComplete" xml:space="preserve">
-    <value>GIF 調整大小已成功完成！\n已儲存為: {0}</value>
+    <value>GIF 調整大小已成功完成！
+已儲存為: {0}</value>
   </data>
   <data name="Message_OverlayComplete" xml:space="preserve">
     <value>覆蓋完成。</value>
@@ -269,9 +267,6 @@
   </data>
   <data name="Error_UnsupportedWidth" xml:space="preserve">
     <value>不支援的GIF寬度：{0}像素。此工具只支援{1}像素或{2}像素寬度的GIF檔案。</value>
-  </data>
-  <data name="Error_PaletteRange" xml:space="preserve">
-    <value>調色盤大小必須在32到256之間。</value>
   </data>
   <data name="Error_Occurred" xml:space="preserve">
     <value>發生錯誤：{0}</value>
@@ -289,16 +284,17 @@
     <value>請選擇 GIF 檔案。</value>
   </data>
   <data name="Error_StartupFailed" xml:space="preserve">
-    <value>啟動失敗：{0}\n\n堆疊追蹤：{1}</value>
+    <value>啟動失敗：{0}
+
+堆疊追蹤：{1}</value>
   </data>
   <data name="Error_InitializationFailed" xml:space="preserve">
     <value>初始化失敗：{0}</value>
   </data>
   <data name="Error_UnhandledException" xml:space="preserve">
-    <value>發生未處理的例外狀況：{0}\n\n堆疊追蹤：{1}</value>
-  </data>
-  <data name="Error_InvalidColorType" xml:space="preserve">
-    <value>GIF #{0} ({1}) 必須使用基於調色盤的顏色 (8 位元)。\n目前的顏色類型: {2}</value>
+    <value>發生未處理的例外狀況：{0}
+
+堆疊追蹤：{1}</value>
   </data>
   <data name="Error_CacheResourcesExhausted" xml:space="preserve">
     <value>快取資源不足。請減少圖片大小或提高記憶體/磁碟限制。</value>
@@ -603,26 +599,11 @@
   <data name="Status_ValidatingProcessing" xml:space="preserve">
     <value>驗證處理中...</value>
   </data>
-  <data name="Status_SynchronizingDurations" xml:space="preserve">
-    <value>同步動畫持續時間...</value>
-  </data>
-  <data name="Status_ShortestDuration" xml:space="preserve">
-    <value>最短持續時間：{0:F1}秒 (GIF #{1})</value>
-  </data>
-  <data name="Status_MergingHorizontally" xml:space="preserve">
-    <value>水平合併GIF至766px寬度...</value>
-  </data>
   <data name="MergeFiveGif_Success" xml:space="preserve">
     <value>五個GIF合併與分割已成功完成！</value>
   </data>
   <data name="MergeFiveGif_Error" xml:space="preserve">
     <value>處理過程中發生錯誤。</value>
-  </data>
-  <data name="Status_ProcessingPalette" xml:space="preserve">
-    <value>處理調色盤中...</value>
-  </data>
-  <data name="Status_ProcessingPartPalette" xml:space="preserve">
-    <value>正在處理第{0}部分的調色盤，影格{1}...</value>
   </data>
   <data name="FileDialog_SelectGifToReverse" xml:space="preserve">
     <value>選擇要反轉的GIF檔案</value>
@@ -666,6 +647,18 @@
   <data name="Label_GifsicleTimeout" xml:space="preserve">
     <value>逾時（秒）：</value>
   </data>
+  <data name="Label_Lossy" xml:space="preserve">
+    <value>有損：</value>
+  </data>
+  <data name="Label_Palette" xml:space="preserve">
+    <value>調色盤：</value>
+  </data>
+  <data name="Label_Optimize" xml:space="preserve">
+    <value>最佳化：</value>
+  </data>
+  <data name="Group_Dither" xml:space="preserve">
+    <value>抖色</value>
+  </data>
   <data name="Button_GifsicleSingle" xml:space="preserve">
     <value>對單一 GIF 執行 gifsicle</value>
   </data>
@@ -689,6 +682,18 @@
   </data>
   <data name="Status_AutoFitAlreadyUnder" xml:space="preserve">
     <value>已 ≤ {0} KB，略過</value>
+  </data>
+  <data name="Status_AutoFitKeptOriginal" xml:space="preserve">
+    <value>無法再縮小（{0} KB），保留原檔</value>
+  </data>
+  <data name="AutoFit_ReportAlreadyUnder" xml:space="preserve">
+    <value>{0} KB（已 ≤ {1} KB）</value>
+  </data>
+  <data name="AutoFit_ReportDone" xml:space="preserve">
+    <value>{0} → {1} KB（色彩 {2}、lossy {3}）</value>
+  </data>
+  <data name="AutoFit_ReportOverTarget" xml:space="preserve">
+    <value>{0} → {1} KB — 仍超過目標（色彩 {2}、lossy {3}）</value>
   </data>
   <data name="Status_GifsicleSkippedBelowThreshold" xml:space="preserve">
     <value>已略過 gifsicle（小於 {0} KB）</value>
@@ -732,23 +737,11 @@
   <data name="MergeDialog_CannotCreateDir" xml:space="preserve">
     <value>無法建立輸出目錄：</value>
   </data>
-  <data name="MergeDialog_TailByteFlipError" xml:space="preserve">
-    <value>無法變更來源檔案的 GIF 檔尾位元組（檔案可能為唯讀或被佔用）。已中止合併，先前已變更的檔案均已還原。
-
-詳細資訊：{0}</value>
-  </data>
-  <data name="MergeDialog_TailFilesModifiedOnError" xml:space="preserve">
-    <value>合併未完成。下列來源檔案的 Steam 檔尾位元組（0x21）已在處理期間暫時改為 0x3B，現已還原：
-
-{0}</value>
-  </data>
-  <data name="MergeDialog_TailRestoreWarning" xml:space="preserve">
-    <value>警告：下列檔案的 Steam 檔尾位元組（0x21）無法還原，仍維持為 0x3B：
-
-{0}</value>
-  </data>
   <data name="MergeDialog_SelectGifFiles" xml:space="preserve">
     <value>選擇要合併的 GIF 檔案</value>
+  </data>
+  <data name="MergeDialog_GifFiles" xml:space="preserve">
+    <value>GIF 檔案（2–5 個）：</value>
   </data>
   <data name="MergeDialog_SaveMergedGif" xml:space="preserve">
     <value>將合併後的 GIF 另存為…</value>
@@ -885,6 +878,9 @@ FFmpeg 路徑: {0}
   <data name="Mp4ToGif_Error_Unexpected" xml:space="preserve">
     <value>MP4 轉 GIF 時發生未預期的錯誤。</value>
   </data>
+  <data name="Mp4ToGif_Error_StartPastEnd" xml:space="preserve">
+    <value>開始時間（{0:g}）已超過影片結尾（{1:g}）。</value>
+  </data>
   <data name="Mp4ToGif_Error_DetailsSaved" xml:space="preserve">
     <value>
 
@@ -895,9 +891,6 @@ FFmpeg 路徑: {0}
 
 FFmpeg 輸出 (部分)：
 {0}</value>
-  </data>
-  <data name="Warning_FPS_Mismatch" xml:space="preserve">
-    <value>警告：選取的 GIF 檔案具有不同的幀率 (FPS)。將繼續處理，但動畫時間可能會受到影響。</value>
   </data>
   <data name="Mp4ToGif_ErrorMessageDetails" xml:space="preserve">
     <value>{0}
@@ -954,6 +947,13 @@ FFmpeg 輸出 (部分)：
   <data name="ScrollDialog_OutputRequired" xml:space="preserve">
     <value>請指定輸出檔案。</value>
   </data>
+  <data name="Dialog_OutputIsInput" xml:space="preserve">
+    <value>輸出檔案與輸入檔案相同，請改用其他輸出檔名。</value>
+  </data>
+  <data name="Dialog_ConfirmOverwrite" xml:space="preserve">
+    <value>檔案已存在，要覆寫嗎？
+{0}</value>
+  </data>
   <data name="ScrollDialog_DirRight" xml:space="preserve">
     <value>向右</value>
   </data>
@@ -986,6 +986,9 @@ FFmpeg 輸出 (部分)：
   </data>
   <data name="ConcatenateDialog_GifFiles" xml:space="preserve">
     <value>GIF 檔案（2個或以上）：</value>
+  </data>
+  <data name="ConcatenateDialog_SelectGifFiles" xml:space="preserve">
+    <value>選擇要串接的 GIF 檔案</value>
   </data>
   <data name="ConcatenateDialog_FpsSettings" xml:space="preserve">
     <value>FPS 設定</value>
@@ -1032,6 +1035,9 @@ FFmpeg 輸出 (部分)：
   </data>
   <data name="ConcatenateDialog_OutputFile" xml:space="preserve">
     <value>輸出 GIF 檔案：</value>
+  </data>
+  <data name="ConcatenateDialog_SaveOutput" xml:space="preserve">
+    <value>另存串接後的 GIF...</value>
   </data>
   <data name="ConcatenateDialog_AddFiles" xml:space="preserve">
     <value>加入檔案...</value>
@@ -1444,9 +1450,6 @@ FFmpeg 輸出 (部分)：
   <data name="WaterDialog_Wobble" xml:space="preserve">
     <value>水面搖動</value>
   </data>
-  <data name="WaterDialog_BubbleCount" xml:space="preserve">
-    <value>泡泡數</value>
-  </data>
   <data name="WaterDialog_BubbleSize" xml:space="preserve">
     <value>泡泡大小</value>
   </data>
@@ -1463,16 +1466,16 @@ FFmpeg 輸出 (部分)：
     <value>淡出（秒）</value>
   </data>
   <data name="WaterDir_Up" xml:space="preserve">
-    <value>向上</value>
+    <value>由下</value>
   </data>
   <data name="WaterDir_Down" xml:space="preserve">
-    <value>向下</value>
+    <value>由上</value>
   </data>
   <data name="WaterDir_Left" xml:space="preserve">
-    <value>向左</value>
+    <value>由左</value>
   </data>
   <data name="WaterDir_Right" xml:space="preserve">
-    <value>向右</value>
+    <value>由右</value>
   </data>
   <data name="WaterDialog_GifPlayDuring" xml:space="preserve">
     <value>灌水疊在播放上</value>

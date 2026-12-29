@@ -194,4 +194,31 @@ public class RippleFieldTests
         Assert.Equal(0.0, dx, 9);
         Assert.Equal(0.0, dy, 9);
     }
+
+    // Wavelength 40, speed 100 px/s: a quarter wave (10 px) behind the front the push is at its strongest, inward.
+    [Theory]
+    [InlineData(90, 0, 1.0, -10, 0)]
+    [InlineData(100, 0, 1.1, -10, 0)]   // 0.1 s later the same crest is 10 px further out
+    [InlineData(-90, 0, 1.0, 10, 0)]
+    [InlineData(54, 72, 1.0, -6, -8)]   // 90 px away along a 3-4-5 triangle
+    [InlineData(70, 0, 1.0, 10, 0)]     // half a wave further in: outward
+    public void Displacement_IsARingTravellingOutwards(double x, double y, double t, double expectedDx, double expectedDy)
+    {
+        var drops = new[] { new RippleDrop(0, 0, 0.0, 1.0) };
+        var (dx, dy) = RippleField.Displacement(x, y, t, drops, GeometricMedium());
+        Assert.Equal(expectedDx, dx, 6);
+        Assert.Equal(expectedDy, dy, 6);
+    }
+
+    [Theory]
+    [InlineData(0.5, 0.0, 0.0, -5)]
+    [InlineData(1.0, 0.6931471806, 0.0, -5)]        // halves every second
+    [InlineData(1.0, 0.0, 0.6931471806 / 90, -5)]   // halves every 90 px
+    public void Displacement_WeakensWithIntensityTimeAndDistance(double intensity, double timeDamping, double spatialDamping, double expected)
+    {
+        var m = GeometricMedium();
+        m.TimeDamping = timeDamping;
+        m.SpatialDamping = spatialDamping;
+        Assert.Equal(expected, RippleField.Displacement(90, 0, 1.0, new[] { new RippleDrop(0, 0, 0.0, intensity) }, m).Dx, 6);
+    }
 }

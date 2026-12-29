@@ -33,7 +33,7 @@ namespace GifProcessorApp
             await RunWater(mainForm, dialog.BuildSettings(true));
         }
 
-        private static async Task RunWater(GifToolMainForm mainForm, WaterSettings settings)
+        internal static async Task RunWater(GifToolMainForm mainForm, WaterSettings settings)
         {
             mainForm.Enabled = false;
             SetProgressRange(mainForm, 0, 100);
@@ -60,7 +60,7 @@ namespace GifProcessorApp
                         WaterField.EffectiveFull(settings.StartSeconds, settings.FullSeconds));
                     int outFrames = (settings.IsGif && settings.PlayGifDuringWater)
                         ? source.Count
-                        : (int)Math.Round(sceneSeconds * Math.Max(1, settings.Fps)) + (settings.IsGif ? source.Count : 0);
+                        : SynthesisedFrameCount(sceneSeconds, settings.Fps) + (settings.IsGif ? source.Count : 0);
                     if (!ConfirmLargeCanvas(mainForm, Math.Max(source.Count, outFrames), width, source[0].Height))
                     {
                         canceled = true;
@@ -100,15 +100,13 @@ namespace GifProcessorApp
         private static MagickImageCollection BuildWaterAnimation(GifToolMainForm mainForm,
             MagickImageCollection source, WaterSettings settings)
         {
-            int srcTicks = (int)source[0].AnimationTicksPerSecond;
-            if (srcTicks <= 0) srcTicks = 100;
             WaterParams water = settings.ToParams();
 
             if (settings.IsGif && settings.PlayGifDuringWater)
             {
-                return BuildWaterPlayAlong(mainForm, source, settings, water, srcTicks);
+                return BuildWaterPlayAlong(mainForm, source, settings, water);
             }
-            return BuildWaterFrozenThenPlay(mainForm, source, settings, water, srcTicks);
+            return BuildWaterFrozenThenPlay(mainForm, source, settings, water);
         }
 
         // Output length == source GIF length, native timing. Water fills over the live frames between
@@ -116,120 +114,46 @@ namespace GifProcessorApp
         // stays full so the rest of the GIF plays fully submerged (the no-truncate invariant: the whole
         // clip still plays).
         private static MagickImageCollection BuildWaterPlayAlong(GifToolMainForm mainForm,
-            MagickImageCollection source, WaterSettings settings, WaterParams water, int srcTicks)
+            MagickImageCollection source, WaterSettings settings, WaterParams water)
         {
-            int n = source.Count;
-            double[] startSec = new double[n];
-            double acc = 0.0;
-            for (int i = 0; i < n; i++)
-            {
-                startSec[i] = acc;
-                acc += (double)source[i].AnimationDelay / srcTicks;
-            }
-
-            // Full must come after Start, or the fade-out (counted from Full) completes before the water
-            // even starts and the whole effect is invisible.
-            double fullSec = WaterField.EffectiveFull(settings.StartSeconds, settings.FullSeconds);
-
-            var result = new MagickImageCollection();
-            int built = 0;
-            for (int i = 0; i < n; i++)
-            {
-                double te = startSec[i];
-                double fill = WaterField.FillFrac(te, settings.StartSeconds, fullSec);
-                double alpha = WaterField.EffectAlpha(te, fullSec, settings.FadeOutSeconds);
-                MagickImage frame;
-                if (fill > 0.0 && alpha > 0.0)
-                {
-                    frame = WaterRenderer.RenderFrame(source[i], source[i], fill, te, water, alpha);
-                }
-                else
-                {
-                    frame = (MagickImage)source[i].Clone();
-                }
-                frame.ResetPage();
-                frame.AnimationDelay = source[i].AnimationDelay;
-                frame.AnimationTicksPerSecond = srcTicks;
-                frame.GifDisposeMethod = GifDisposeMethod.Background;
-                result.Add(frame);
-
-                if (++built % 5 == 0 || built == n)
-                {
-                    SetProgressBar(mainForm.pBarTaskStatus, built * 100 / n, 100);
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_WaterBuilding);
-                }
-            }
-            return result;
+            double[] startSec = FrameStartSeconds(source, out _);
+            return BuildPlayAlong(mainForm, SteamGifCropper.Properties.Resources.Status_WaterBuilding, source,
+                i => RenderWaterFrame(source[i], startSec[i], settings, water));
         }
 
         // Water fills over a frozen frame 0 for `Duration` seconds at the chosen FPS, then (GIF) the full
-        // source GIF plays fully submerged; a static image is just the fill animation.
+        // source GIF plays, submerged for as long as the water is still up; a static image is just the
+        // fill animation.
         private static MagickImageCollection BuildWaterFrozenThenPlay(GifToolMainForm mainForm,
-            MagickImageCollection source, WaterSettings settings, WaterParams water, int srcTicks)
+            MagickImageCollection source, WaterSettings settings, WaterParams water)
         {
-            int fps = Math.Max(1, settings.Fps);
-            int delay = Math.Max(1, (int)Math.Round(100.0 / fps));
-            // Full must come after Start (see EffectiveFull), and the fill phase must reach it — otherwise
-            // a Start/Full beyond the set Duration would be silently cut off and no water would ever show.
+            // The fill phase must reach the full level — otherwise a Start/Full beyond the set Duration
+            // would be silently cut off and no water would ever show.
+            double duration = Math.Max(settings.DurationSeconds,
+                WaterField.EffectiveFull(settings.StartSeconds, settings.FullSeconds));
+            int fps = GifTiming.ClampFps(settings.Fps);
+            int fillFrames = SynthesisedFrameCount(duration, fps);
+            double fillSeconds = (double)fillFrames / fps;
+            double[] startSec = FrameStartSeconds(source, out _);
+
+            return BuildEffectThenPlay(mainForm, SteamGifCropper.Properties.Resources.Status_WaterBuilding, source, settings.IsGif, fillFrames, fps,
+                f => RenderWaterFrame(source[0], (double)f / fps, settings, water),
+                i => RenderWaterFrame(source[i], fillSeconds + startSec[i], settings, water));
+        }
+
+        // `frame` with the water as it stands `te` seconds into the scene (a plain copy before the water
+        // starts and after it has faded out).
+        private static IMagickImage<byte> RenderWaterFrame(IMagickImage<byte> frame, double te,
+            WaterSettings settings, WaterParams water)
+        {
+            // Full must come after Start, or the fade-out (counted from Full) completes before the water
+            // even starts and the whole effect is invisible.
             double fullSec = WaterField.EffectiveFull(settings.StartSeconds, settings.FullSeconds);
-            double duration = Math.Max(settings.DurationSeconds, fullSec);
-            if (duration < 0.1) duration = 0.1;
-            int fillFrames = Math.Max(1, (int)Math.Round(duration * fps));
-            int playFrames = settings.IsGif ? source.Count : 0;
-            int totalFrames = fillFrames + playFrames;
-
-            var result = new MagickImageCollection();
-            int built = 0;
-
-            // Phase 1: water rises over the frozen first frame, then fades out.
-            for (int f = 0; f < fillFrames; f++)
-            {
-                double te = (double)f / fps;
-                double fill = WaterField.FillFrac(te, settings.StartSeconds, fullSec);
-                double alpha = WaterField.EffectAlpha(te, fullSec, settings.FadeOutSeconds);
-                MagickImage frame = (fill > 0.0 && alpha > 0.0)
-                    ? WaterRenderer.RenderFrame(source[0], source[0], fill, te, water, alpha)
-                    : (MagickImage)source[0].Clone();
-                frame.ResetPage();
-                frame.AnimationDelay = (uint)delay;
-                frame.AnimationTicksPerSecond = 100;
-                frame.GifDisposeMethod = GifDisposeMethod.Background;
-                result.Add(frame);
-
-                if (++built % 5 == 0 || built == totalFrames)
-                {
-                    SetProgressBar(mainForm.pBarTaskStatus, built * 100 / totalFrames, 100);
-                    SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_WaterBuilding);
-                }
-            }
-
-            // Phase 2 (GIF only): play the full source GIF. While the water is still up it is submerged;
-            // once it has faded out (alpha == 0) the frames play plain.
-            if (settings.IsGif)
-            {
-                double te = duration;
-                for (int i = 0; i < source.Count; i++)
-                {
-                    double alpha = WaterField.EffectAlpha(te, fullSec, settings.FadeOutSeconds);
-                    MagickImage play = alpha > 0.0
-                        ? WaterRenderer.RenderFrame(source[i], source[i], 1.0, te, water, alpha)
-                        : (MagickImage)source[i].Clone();
-                    play.ResetPage();
-                    play.AnimationDelay = source[i].AnimationDelay;
-                    play.AnimationTicksPerSecond = srcTicks;
-                    play.GifDisposeMethod = GifDisposeMethod.Background;
-                    result.Add(play);
-                    te += (double)source[i].AnimationDelay / srcTicks;
-
-                    if (++built % 5 == 0 || built == totalFrames)
-                    {
-                        SetProgressBar(mainForm.pBarTaskStatus, built * 100 / totalFrames, 100);
-                        SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_WaterBuilding);
-                    }
-                }
-            }
-
-            return result;
+            double fill = WaterField.FillFrac(te, settings.StartSeconds, fullSec);
+            double alpha = WaterField.EffectAlpha(te, fullSec, settings.FadeOutSeconds);
+            return fill > 0.0 && alpha > 0.0
+                ? WaterRenderer.RenderFrame(frame, frame, fill, te, water, alpha)
+                : frame.Clone();
         }
 
         #endregion

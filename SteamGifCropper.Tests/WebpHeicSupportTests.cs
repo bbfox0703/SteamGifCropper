@@ -3,6 +3,8 @@ using System.IO;
 using ImageMagick;
 using SteamGifCropper;
 
+namespace SteamGifCropper.Tests;
+
 // Verifies the bundled Magick.NET-Q8 actually decodes HEIC and round-trips WebP, and that the
 // input validator accepts both formats. These guard the "global image support" feature.
 public class WebpHeicSupportTests

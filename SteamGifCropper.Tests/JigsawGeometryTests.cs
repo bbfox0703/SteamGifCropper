@@ -36,4 +36,16 @@ public class JigsawGeometryTests
         Assert.Equal(0.0, JigsawGeometry.LineAlpha(1.0, 0.85), 6);
         Assert.InRange(JigsawGeometry.LineAlpha(0.925, 0.85), 0.4, 0.6); // halfway through the fade
     }
+
+    [Fact]
+    public void PiecePhase_PlacesPiecesOneByOneOverTheWholeMorph()
+    {
+        int Placed(double t) => Enumerable.Range(0, 100).Count(i => JigsawGeometry.PiecePhase(i, t, 3, 0.12) >= 1.0);
+        int Moving(double t) => Enumerable.Range(0, 100).Count(i => JigsawGeometry.PiecePhase(i, t, 3, 0.12) is > 0.0 and < 1.0);
+
+        Assert.InRange(Placed(0.25), 5, 30);
+        Assert.InRange(Placed(0.5), 30, 60);
+        Assert.InRange(Placed(0.75), 55, 90);
+        Assert.InRange(Moving(0.5), 1, 30); // about 0.12 / 0.88 of them at any time
+    }
 }
