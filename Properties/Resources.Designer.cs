@@ -376,6 +376,15 @@ namespace SteamGifCropper.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Still larger than {0} KB after auto-fit:.
+        /// </summary>
+        internal static string Message_PartsOverTarget {
+            get {
+                return ResourceManager.GetString("Message_PartsOverTarget", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to GIF processing and splitting completed successfully!.
         /// </summary>
         internal static string Message_ProcessingComplete {

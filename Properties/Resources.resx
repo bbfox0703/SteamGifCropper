@@ -231,6 +231,9 @@
   <data name="Title_FileProcessingError" xml:space="preserve">
     <value>File Processing Error</value>
   </data>
+  <data name="Message_PartsOverTarget" xml:space="preserve">
+    <value>Still larger than {0} KB after auto-fit:</value>
+  </data>
   <data name="Message_ProcessingComplete" xml:space="preserve">
     <value>GIF processing and splitting completed successfully!</value>
   </data>
@@ -1465,16 +1468,16 @@ Technical details: {5}</value>
     <value>Fade out (s)</value>
   </data>
   <data name="WaterDir_Up" xml:space="preserve">
-    <value>Up</value>
+    <value>From bottom</value>
   </data>
   <data name="WaterDir_Down" xml:space="preserve">
-    <value>Down</value>
+    <value>From top</value>
   </data>
   <data name="WaterDir_Left" xml:space="preserve">
-    <value>Left</value>
+    <value>From left</value>
   </data>
   <data name="WaterDir_Right" xml:space="preserve">
-    <value>Right</value>
+    <value>From right</value>
   </data>
   <data name="WaterDialog_GifPlayDuring" xml:space="preserve">
     <value>Fill over playback</value>

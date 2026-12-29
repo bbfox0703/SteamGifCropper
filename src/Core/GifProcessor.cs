@@ -534,14 +534,15 @@ namespace GifProcessorApp
 
         // Split-flow integration: auto-fit one freshly-written part in place to the snapshot target.
         // Parts already at/under target are left untouched. Runs before ModifyGifFile, which then
-        // re-applies the Steam header/tail exactly as in the single-pass path.
-        internal static async Task AutoFitFileInPlace(GifToolMainForm mainForm, GifsicleSnapshot gifsicle, string path, IProgress<int> progress = null)
+        // re-applies the Steam header/tail exactly as in the single-pass path. Returns whether the part
+        // now meets the target.
+        internal static async Task<bool> AutoFitFileInPlace(GifToolMainForm mainForm, GifsicleSnapshot gifsicle, string path, IProgress<int> progress = null)
         {
             byte[] source = File.ReadAllBytes(path);
             if (source.LongLength <= gifsicle.TargetBytes)
             {
                 SetStatusText(mainForm, string.Format(Resources.Status_AutoFitAlreadyUnder, gifsicle.TargetKB));
-                return;
+                return true;
             }
 
             if (gifsicle.TimeoutSeconds > 0)
@@ -555,13 +556,27 @@ namespace GifProcessorApp
             if (result.Bytes >= source.LongLength)
             {
                 SetStatusText(mainForm, string.Format(Resources.Status_AutoFitKeptOriginal, source.LongLength / 1024));
-                return;
+                return false;
             }
 
             File.WriteAllBytes(path, result.Data);
             SetStatusText(mainForm, string.Format(
                 result.TargetMet ? Resources.Status_AutoFitDone : Resources.Status_AutoFitOverTarget,
                 result.Bytes / 1024, result.Colors, result.Lossy));
+            return result.TargetMet;
+        }
+
+        // Success box after a split; warns instead when auto-fit could not get every part to the target.
+        private static void ShowSplitResult(GifToolMainForm mainForm, string message, GifsicleSnapshot gifsicle, List<string> partsOverTarget)
+        {
+            if (partsOverTarget.Count > 0)
+            {
+                message += Environment.NewLine + Environment.NewLine
+                    + string.Format(Resources.Message_PartsOverTarget, gifsicle.TargetKB)
+                    + Environment.NewLine + string.Join(Environment.NewLine, partsOverTarget);
+            }
+            WindowsThemeManager.ShowThemeAwareMessageBox(mainForm, message, Resources.Title_Success, MessageBoxButtons.OK,
+                partsOverTarget.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
         }
 
         // Standalone batch: pick one or more GIFs and shrink each to <= the panel target, writing

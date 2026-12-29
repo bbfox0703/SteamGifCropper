@@ -22,13 +22,14 @@ internal static class UiTestHost
         public GifToolMainForm Form { get; init; } = null!;
         public List<ShownMessage> Messages { get; } = new();
 
-        /// <summary>Completes when the first message box is shown.</summary>
+        /// <summary>Completes when the first message box is closed.</summary>
         public Task<ShownMessage> FirstMessage => _first.Task;
         private readonly TaskCompletionSource<ShownMessage> _first = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public DialogResult Show(ShownMessage message)
         {
             lock (Messages) Messages.Add(message);
+            Application.DoEvents(); // a real message box keeps the message loop running
             _first.TrySetResult(message);
             return Answer;
         }
@@ -54,11 +55,7 @@ internal static class UiTestHost
             var session = new Session { Form = form };
             var previousHandler = WindowsThemeManager.MessageBoxHandler;
             WindowsThemeManager.MessageBoxHandler = (text, caption, buttons, icon) =>
-            {
                 session.Show(new ShownMessage(text, caption, buttons, icon));
-                Application.DoEvents(); // a real message box keeps the message loop running
-                return session.Answer;
-            };
 
             async void Start()
             {

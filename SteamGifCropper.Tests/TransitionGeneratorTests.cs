@@ -72,6 +72,17 @@ public class TransitionGeneratorTests
     }
 
     [Fact]
+    public void ZoomOut_StartsOnTheUnscaledFirstClip()
+    {
+        using var marked = new MagickImage(MagickColors.Red, W, H);
+        using (var corner = new MagickImage(MagickColors.Lime, 4, 4)) marked.Composite(corner, 0, 0, CompositeOperator.Over);
+        using var a = new MagickImageCollection { marked.Clone(), marked.Clone(), marked.Clone() };
+        using var b = Clip(3, MagickColors.Blue);
+        using var first = TransitionGenerator.RenderTransition(a, b, TransitionType.ZoomOut, 3, 7, W, H).First();
+        GifTestHelper.AssertColor((0, 255, 0), first, 1, 1); // would be zoomed off the canvas at 2x
+    }
+
+    [Fact]
     public void DipToBlack_PassesThroughBlack()
     {
         using var frames = Render(TransitionType.DipToBlack, MagickColors.Red, MagickColors.Blue);

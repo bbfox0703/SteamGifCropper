@@ -66,14 +66,11 @@ namespace GifProcessorApp
                 }
 
                 // SplitGif adds the Steam height extension itself. The merged file is kept.
-                await SplitGif(mergedFilePath, mainForm, GetCropRanges(SupportedWidth1), mergedHeight, gifsicle);
+                var overTarget = await SplitGif(mergedFilePath, mainForm, GetCropRanges(SupportedWidth1), mergedHeight, gifsicle);
 
                 SetProgressBar(mainForm.pBarTaskStatus, 100, 100);
                 SetStatusText(mainForm, Resources.MergeFiveGif_Success);
-                WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
-                    Resources.Message_FiveGifMergeComplete,
-                    Resources.Title_Success,
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ShowSplitResult(mainForm, Resources.Message_FiveGifMergeComplete, gifsicle, overTarget);
             }
             catch (Exception ex)
             {

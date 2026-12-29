@@ -347,7 +347,7 @@ public class EffectDialogTests
         {
             using var form = Show(new WaterDialog(true));
             Set(form, ("txtInputPath", "in.gif"), ("txtOutputPath", "out.gif"), ("numDuration", 7.5), ("numFps", 17),
-                ("cmbGifPlayMode", "Freeze on frame 0"), ("chkKeepSize", true), ("cmbDirection", "Down"), ("numStart", 1.25),
+                ("cmbGifPlayMode", "Freeze on frame 0"), ("chkKeepSize", true), ("cmbDirection", "From top"), ("numStart", 1.25),
                 ("numFull", 5.5), ("numFadeOut", 1.75), ("numRefraction", 9.5), ("numWobble", 13.5), ("numBubbleSize", 21),
                 ("numLayers", 5), ("_bubbleColor", Color.FromArgb(10, 20, 30)));
 
@@ -374,7 +374,7 @@ public class EffectDialogTests
                 ("numSpotRadius", 205), ("numSpotSpeed", 720), ("numSpotExpand", 2.25),
                 ("numJigsawPieces", 6), ("chkJigsawLines", false), ("_jigsawLineColor", Color.FromArgb(10, 20, 30)),
                 ("numBrickPieces", 7), ("cmbBrickDir", "Up"), ("numBrickHeight", 12.5), ("numBrickG", 3.7), ("numBrickWeight", 2.4), ("numBrickHardness", 85),
-                ("cmbWaterDir", "Down"), ("numWaterRefraction", 9.5), ("numWaterWobble", 13.5), ("numWaterSize", 21), ("numWaterLayers", 5),
+                ("cmbWaterDir", "From top"), ("numWaterRefraction", 9.5), ("numWaterWobble", 13.5), ("numWaterSize", 21), ("numWaterLayers", 5),
                 ("_waterBubbleColor", Color.FromArgb(40, 50, 60)));
 
             var expected = new MorphSettings
@@ -460,7 +460,8 @@ public class EffectDialogTests
 
             var water = new[]
             {
-                ("Up", WaterDirection.Up), ("Down", WaterDirection.Down), ("Left", WaterDirection.Left), ("Right", WaterDirection.Right),
+                ("From bottom", WaterDirection.Up), ("From top", WaterDirection.Down),
+                ("From left", WaterDirection.Left), ("From right", WaterDirection.Right),
             };
             using var fill = Show(new WaterDialog(false));
             Check(fill, "cmbDirection", () => fill.BuildSettings(false).Direction, water);

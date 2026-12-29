@@ -231,6 +231,9 @@
   <data name="Title_FileProcessingError" xml:space="preserve">
     <value>檔案處理錯誤</value>
   </data>
+  <data name="Message_PartsOverTarget" xml:space="preserve">
+    <value>自動壓縮後仍大於 {0} KB：</value>
+  </data>
   <data name="Message_ProcessingComplete" xml:space="preserve">
     <value>處理完成！</value>
   </data>
@@ -1463,16 +1466,16 @@ FFmpeg 輸出 (部分)：
     <value>淡出（秒）</value>
   </data>
   <data name="WaterDir_Up" xml:space="preserve">
-    <value>向上</value>
+    <value>由下</value>
   </data>
   <data name="WaterDir_Down" xml:space="preserve">
-    <value>向下</value>
+    <value>由上</value>
   </data>
   <data name="WaterDir_Left" xml:space="preserve">
-    <value>向左</value>
+    <value>由左</value>
   </data>
   <data name="WaterDir_Right" xml:space="preserve">
-    <value>向右</value>
+    <value>由右</value>
   </data>
   <data name="WaterDialog_GifPlayDuring" xml:space="preserve">
     <value>灌水疊在播放上</value>

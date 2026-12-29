@@ -185,12 +185,13 @@ namespace GifProcessorApp
 
         private static MagickImage Zoom(MagickImage from, MagickImage to, double t, int w, int h, bool zoomIn)
         {
+            // Zoom in: the outgoing clip grows from 1x to 2x. Zoom out: the incoming clip settles from 2x to 1x.
             double scale = zoomIn ? (1.0 + t) : (2.0 - t);
-            using var scaled = (MagickImage)from.Clone();
+            using var scaled = (MagickImage)(zoomIn ? from : to).Clone();
             scaled.Resize(new MagickGeometry((uint)Math.Max(1, w * scale), (uint)Math.Max(1, h * scale)) { IgnoreAspectRatio = true });
 
             using var zoomed = Normalize(scaled, w, h); // centred, cropped to the canvas
-            return Blend(zoomed, to, t);
+            return zoomIn ? Blend(zoomed, to, t) : Blend(from, zoomed, t);
         }
 
         // Takes each pixel (alpha included) from `overlay` where predicate(x,y) is true, else from `baseFrame`.

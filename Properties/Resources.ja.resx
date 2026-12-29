@@ -231,6 +231,9 @@
   <data name="Title_FileProcessingError" xml:space="preserve">
     <value>ファイル処理エラー</value>
   </data>
+  <data name="Message_PartsOverTarget" xml:space="preserve">
+    <value>自動圧縮後も {0} KB を超えています：</value>
+  </data>
   <data name="Message_ProcessingComplete" xml:space="preserve">
     <value>処理が完了しました！</value>
   </data>
@@ -1463,16 +1466,16 @@ FFmpeg 出力（切り捨て）:
     <value>フェードアウト（秒）</value>
   </data>
   <data name="WaterDir_Up" xml:space="preserve">
-    <value>上</value>
+    <value>下から</value>
   </data>
   <data name="WaterDir_Down" xml:space="preserve">
-    <value>下</value>
+    <value>上から</value>
   </data>
   <data name="WaterDir_Left" xml:space="preserve">
-    <value>左</value>
+    <value>左から</value>
   </data>
   <data name="WaterDir_Right" xml:space="preserve">
-    <value>右</value>
+    <value>右から</value>
   </data>
   <data name="WaterDialog_GifPlayDuring" xml:space="preserve">
     <value>再生に水を重ねる</value>

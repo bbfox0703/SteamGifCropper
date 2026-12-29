@@ -352,6 +352,23 @@ public class ComposeEngineTests
         Assert.False(File.Exists(dir.File("out.gif")));
     }
 
+    [Fact]
+    public void ScrollStaticImage_DeclinedMemoryWarning_WritesNothing()
+    {
+        using var dir = new TempDir();
+        using var limit = new MemoryLimit();
+        string input = dir.File("in.png");
+        using (var image = new MagickImage(MagickColors.Red, 400, 400)) image.Write(input);
+        UiTestHost.Run(async ui =>
+        {
+            ui.Answer = DialogResult.No;
+            Assert.False(await Task.Run(() => GifProcessor.ScrollStaticImage(input, dir.File("out.gif"),
+                ScrollDirection.Right, 1, 60, false, 0, 50, ui.Form)));
+            Assert.Single(ui.Messages);
+        });
+        Assert.False(File.Exists(dir.File("out.gif")));
+    }
+
     [Theory]
     [InlineData(15)]
     [InlineData(30)]

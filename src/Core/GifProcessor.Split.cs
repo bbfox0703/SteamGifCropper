@@ -50,11 +50,9 @@ namespace GifProcessorApp
                 SetProgressBar(mainForm.pBarTaskStatus, 0, 100);
                 SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Processing);
 
-                await SplitGif(inputFilePath, mainForm, GetCropRanges(canvasWidth), (int)canvasHeight, gifsicle);
+                var overTarget = await SplitGif(inputFilePath, mainForm, GetCropRanges(canvasWidth), (int)canvasHeight, gifsicle);
                 SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Done);
-                WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
-                                SteamGifCropper.Properties.Resources.Message_ProcessingComplete,
-                                SteamGifCropper.Properties.Resources.Title_Success, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ShowSplitResult(mainForm, SteamGifCropper.Properties.Resources.Message_ProcessingComplete, gifsicle, overTarget);
             }
             catch (Exception ex)
             {
@@ -196,11 +194,13 @@ namespace GifProcessorApp
             });
         }
 
-        internal static async Task SplitGif(string inputFilePath, GifToolMainForm mainForm, (int Start, int End)[] ranges, int canvasHeight, GifsicleSnapshot gifsicle)
+        // Returns the parts (name and size) that auto-fit could not get down to the target size.
+        internal static async Task<List<string>> SplitGif(string inputFilePath, GifToolMainForm mainForm, (int Start, int End)[] ranges, int canvasHeight, GifsicleSnapshot gifsicle)
         {
             // All heavy ImageMagick work runs on a background thread so the UI stays responsive.
             // UI updates go exclusively through the marshaled SetProgressBar/SetStatusText/SetProgress*
             // helpers; no direct control access happens inside this lambda.
+            var partsOverTarget = new List<string>();
             await Task.Run(async () =>
             {
                 using var collection = LoadCoalesceWithProgress(mainForm, inputFilePath);
@@ -291,7 +291,10 @@ namespace GifProcessorApp
 
                         if (gifsicle.AutoFit)
                         {
-                            await AutoFitFileInPlace(mainForm, gifsicle, outputPath, progress);
+                            if (!await AutoFitFileInPlace(mainForm, gifsicle, outputPath, progress))
+                            {
+                                partsOverTarget.Add($"{outputFile} ({new FileInfo(outputPath).Length / 1024} KB)");
+                            }
                         }
                         else
                         {
@@ -307,6 +310,7 @@ namespace GifProcessorApp
                     }
                 }
             });
+            return partsOverTarget;
         }
 
     }

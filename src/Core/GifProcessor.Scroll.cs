@@ -44,7 +44,8 @@ namespace GifProcessorApp
             frame.GifDisposeMethod = GifDisposeMethod.Background;
         }
 
-        public static void ScrollStaticImage(string inputFilePath, string outputFilePath,
+        // Returns false if the user declines the large-memory warning.
+        public static bool ScrollStaticImage(string inputFilePath, string outputFilePath,
             ScrollDirection direction, int stepPixels, int durationSeconds, bool fullCycle, int moveCount, int targetFramerate,
             GifToolMainForm mainForm = null)
         {
@@ -76,6 +77,10 @@ namespace GifProcessorApp
                 frames = Math.Max(1, frames);
             }
 
+            // Half the usual estimate: the source is a single image, so only the result is large.
+            double estMb = EstimatePeakMemoryMB(frames, (uint)width, (uint)height) / 2;
+            if (!ConfirmLargeMemory(mainForm, estMb, (uint)width, (uint)height, frames)) return false;
+
             using var result = new MagickImageCollection();
             SetStatusText(mainForm, Resources.Status_PreparingFrames);
             for (int i = 0; i < frames; i++)
@@ -89,6 +94,7 @@ namespace GifProcessorApp
 
             result[0].AnimationIterations = 0;
             OptimizeAndWriteWithProgress(mainForm, result, outputFilePath);
+            return true;
         }
 
         // Scrolls a still image or an animated GIF, as chosen in the dialog.
@@ -122,8 +128,7 @@ namespace GifProcessorApp
                     {
                         return ScrollAnimatedGif(inputPath, outputPath, direction, step, duration, fullCycle, moveCount, mainForm, autoDuration);
                     }
-                    ScrollStaticImage(inputPath, outputPath, direction, step, duration, fullCycle, moveCount, targetFramerate, mainForm);
-                    return true;
+                    return ScrollStaticImage(inputPath, outputPath, direction, step, duration, fullCycle, moveCount, targetFramerate, mainForm);
                 });
                 if (!completed) return;
 

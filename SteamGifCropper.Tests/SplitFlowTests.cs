@@ -97,6 +97,24 @@ public class SplitFlowTests
     }
 
     [Fact]
+    public void AutoFit_NamesThePartsThatStayTooLarge()
+    {
+        using var dir = new TempDir();
+        string input = CreateNoise(dir);
+        UiTestHost.Run(async ui =>
+        {
+            ui.Form.chkAutoFitSplit.Checked = true;
+            ui.Form.numUpDownTargetKB.Minimum = 1;
+            ui.Form.numUpDownTargetKB.Value = 1;
+            await GifProcessor.StartProcessing(ui.Form, input);
+            var message = Assert.Single(ui.Messages);
+            Assert.Equal(MessageBoxIcon.Warning, message.Icon);
+            Assert.All(Parts(dir), p => Assert.Contains(Path.GetFileName(p), message.Text));
+        });
+        Assert.All(Parts(dir), AssertSteamReady);
+    }
+
+    [Fact]
     public void AutoFitBatch_FitsSteamPartsAndCopiesSmallFiles()
     {
         using var dir = new TempDir();
