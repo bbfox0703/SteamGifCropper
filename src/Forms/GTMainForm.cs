@@ -432,9 +432,14 @@ namespace GifProcessorApp
 
                 this.Text = "Steam GIF Cropper"; // Keep main title in English
 
-                if (lblStatus.Text == "Ready" || lblStatus.Text == "就緒" || lblStatus.Text == "準備完了")
+                // A status left over from startup or a finished operation follows the language too.
+                if (lblStatus.Text is "Ready" or "就緒" or "準備完了")
                 {
                     GifProcessor.SetStatusText(this, SteamGifCropper.Properties.Resources.Status_Ready);
+                }
+                else if (lblStatus.Text is "Idle." or "閒置" or "待機中")
+                {
+                    GifProcessor.SetStatusText(this, SteamGifCropper.Properties.Resources.Status_Idle);
                 }
 
                 UpdateResourceLimitLabel();

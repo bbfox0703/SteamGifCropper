@@ -182,6 +182,27 @@ public class ImageInputValidatorTests : IDisposable
         ImageInputValidator.ValidateImage(path);
     }
 
+    [Theory]
+    [InlineData("    ftypheic")]
+    [InlineData("    ftypmif1")] // what most non-Apple encoders write
+    [InlineData("BM")] // shorter than the longest signature
+    public void ValidateImage_AcceptsBySignature(string header) =>
+        ImageInputValidator.ValidateImage(CreateTempFile("a.png", System.Text.Encoding.ASCII.GetBytes(header)));
+
+    [Theory]
+    [InlineData("    ftypisom")] // MP4: the HEIC container, but video
+    [InlineData("    ftypavif")]
+    [InlineData("RIFF    WAVE")] // the WebP container, but sound
+    [InlineData("RIFF    WEB")] // cut short
+    [InlineData("    ftyp")]
+    public void ValidateImage_RejectsRelatedContainers(string header)
+    {
+        string path = CreateTempFile("clip.webp", System.Text.Encoding.ASCII.GetBytes(header));
+        var error = Assert.Throws<InvalidOperationException>(() => ImageInputValidator.ValidateImage(path));
+        Assert.Contains("clip.webp", error.Message);
+        Assert.Throws<InvalidOperationException>(() => ImageInputValidator.ValidateGifOrWebp(path));
+    }
+
     #endregion
 
     #region ValidateGifs (batch)

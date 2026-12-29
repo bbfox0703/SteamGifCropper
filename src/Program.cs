@@ -89,7 +89,7 @@ namespace GifProcessorApp
         /// <summary>
         /// Configure ImageMagick resource limits from app settings or command line arguments.
         /// </summary>
-        private static void ConfigureResourceLimits(string[] args)
+        internal static void ConfigureResourceLimits(string[] args)
         {
             ulong memoryMb = GetAppSettingULong("ResourceLimits.MemoryMB", 4096UL);
             ulong diskMb = GetAppSettingULong("ResourceLimits.DiskMB", 8192UL);
