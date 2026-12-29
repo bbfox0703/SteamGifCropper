@@ -1543,4 +1543,23 @@ FFmpeg 輸出 (部分)：
   <data name="FlipDir_Right" xml:space="preserve">
     <value>向右</value>
   </data>
+  <data name="Error_GifsicleFailed" xml:space="preserve">
+    <value>gifsicle 執行失敗（結束代碼 {0}）：{1}</value>
+  </data>
+  <data name="Error_GifsicleNoPictures" xml:space="preserve">
+    <value>gifsicle 在這個 GIF 裡找不到任何畫面。</value>
+  </data>
+  <data name="Error_ProcessTimeout" xml:space="preserve">
+    <value>{0} 未在 {1} 秒內完成。</value>
+  </data>
+  <data name="Message_ConcatenateComplete" xml:space="preserve">
+    <value>GIF 串接已成功完成！
+已儲存為: {0}</value>
+  </data>
+  <data name="Mp4ToGif_Error_NoPictures" xml:space="preserve">
+    <value>選取的時間範圍內沒有影像。這個檔案的聲音比影像長，請選擇較早的開始時間。</value>
+  </data>
+  <data name="Mp4ToGif_FFmpegPathNotFound" xml:space="preserve">
+    <value>找不到</value>
+  </data>
 </root>

@@ -293,19 +293,19 @@ namespace GifProcessorApp
         {
             if (string.IsNullOrWhiteSpace(txtInputPath.Text) || !File.Exists(txtInputPath.Text))
             {
-                MessageBox.Show(this, Resources.ScrollDialog_InputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.ScrollDialog_InputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (string.IsNullOrWhiteSpace(txtOutputPath.Text))
             {
-                MessageBox.Show(this, Resources.ScrollDialog_OutputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.ScrollDialog_OutputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (numFull.Value <= numStart.Value)
             {
                 // A Full at or before Start would make the fade-out complete before the water even starts
                 // (the engine clamps it, but guide the user to the intended config instead).
-                MessageBox.Show(this, Resources.WaterDialog_FullAfterStart, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.WaterDialog_FullAfterStart, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (!DialogHelpers.ConfirmOutput(this, txtOutputPath, txtInputPath.Text)) return;

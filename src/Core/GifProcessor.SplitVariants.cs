@@ -27,7 +27,7 @@ namespace GifProcessorApp
                 byte[] fileData = File.ReadAllBytes(filePath);
                 if (fileData.Length < 10)
                 {
-                    throw new InvalidOperationException($"Invalid GIF file: {filePath}");
+                    throw new InvalidOperationException(string.Format(SteamGifCropper.Properties.Resources.Error_InvalidFileFormat, filePath, "GIF"));
                 }
 
                 // Modify tail byte from 0x3B to 0x21
@@ -42,7 +42,7 @@ namespace GifProcessorApp
             }
             catch (Exception ex)
             {
-                throw new InvalidOperationException($"Failed to modify GIF file {filePath}: {ex.Message}", ex);
+                throw new InvalidOperationException(string.Format(SteamGifCropper.Properties.Resources.Error_ProcessingFile, filePath, ex.Message), ex);
             }
         }
 

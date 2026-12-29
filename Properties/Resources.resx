@@ -1545,4 +1545,23 @@ Technical details: {5}</value>
   <data name="FlipDir_Right" xml:space="preserve">
     <value>Right</value>
   </data>
+  <data name="Error_GifsicleFailed" xml:space="preserve">
+    <value>gifsicle failed (exit code {0}): {1}</value>
+  </data>
+  <data name="Error_GifsicleNoPictures" xml:space="preserve">
+    <value>gifsicle found no pictures in the GIF.</value>
+  </data>
+  <data name="Error_ProcessTimeout" xml:space="preserve">
+    <value>{0} did not finish within {1} seconds.</value>
+  </data>
+  <data name="Message_ConcatenateComplete" xml:space="preserve">
+    <value>GIF concatenation completed successfully!
+Saved as: {0}</value>
+  </data>
+  <data name="Mp4ToGif_Error_NoPictures" xml:space="preserve">
+    <value>The selected time range contains no video. The sound of this file lasts longer than its picture; choose an earlier start time.</value>
+  </data>
+  <data name="Mp4ToGif_FFmpegPathNotFound" xml:space="preserve">
+    <value>Not found</value>
+  </data>
 </root>

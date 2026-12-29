@@ -48,13 +48,13 @@ public class EffectDialogTests
         Run(ui =>
         {
             using var form = Show(SingleInputDialogs[name](true));
-            Assert.Equal(InputRequired, ClickAndReadBox(form, "btnOK"));
+            Assert.Equal(InputRequired, ClickAndReadBox(ui, form, "btnOK"));
 
             Set(form, ("txtInputPath", dir.File("gone.gif")), ("txtOutputPath", output));
-            Assert.Equal(InputRequired, ClickAndReadBox(form, "btnOK"));
+            Assert.Equal(InputRequired, ClickAndReadBox(ui, form, "btnOK"));
 
             Set(form, ("txtInputPath", input), ("txtOutputPath", ""));
-            Assert.Equal(OutputRequired, ClickAndReadBox(form, "btnOK"));
+            Assert.Equal(OutputRequired, ClickAndReadBox(ui, form, "btnOK"));
 
             Set(form, ("txtOutputPath", input));
             Click(form, "btnOK");
@@ -82,7 +82,7 @@ public class EffectDialogTests
         {
             using var form = Show(new MorphTransitionDialog());
             Set(form, ("txtInputA", dir.File("a.gif")), ("txtOutput", dir.File("out.gif")));
-            Assert.Equal(InputRequired, ClickAndReadBox(form, "btnOK"));
+            Assert.Equal(InputRequired, ClickAndReadBox(ui, form, "btnOK"));
 
             Set(form, ("txtInputB", dir.File("b.gif")), ("txtOutput", dir.File("b.gif")));
             Click(form, "btnOK");
@@ -100,11 +100,11 @@ public class EffectDialogTests
     {
         using var dir = new TempDir();
         File.WriteAllText(dir.File("in.gif"), "");
-        Run(_ =>
+        Run(ui =>
         {
             using var form = Show(new WaterDialog(false));
             Set(form, ("txtInputPath", dir.File("in.gif")), ("txtOutputPath", dir.File("out.gif")), ("numStart", 3), ("numFull", 3));
-            Assert.Equal("Full level time must be later than the start time.", ClickAndReadBox(form, "btnOK"));
+            Assert.Equal("Full level time must be later than the start time.", ClickAndReadBox(ui, form, "btnOK"));
             Assert.True(form.Visible);
 
             Set(form, ("numFull", 3.01));
@@ -508,12 +508,12 @@ public class EffectDialogTests
     {
         using var dir = new TempDir();
         string input = GifTestHelper.CreateColorGif(dir.File("in.gif"), width, height, GifTestHelper.Ramp(1, 10));
-        Run(_ =>
+        Run(ui =>
         {
             using var form = Show(new GridMosaicDialog());
             form.SelectInput(input);
             Set(form, ("numColumns", columns), ("numRows", rows), ("numLineWidth", line));
-            string? box = ClickAndReadBox(form, "btnOK");
+            string? box = ClickAndReadBox(ui, form, "btnOK");
             Assert.StartsWith(problem ?? "", box ?? "");
             Assert.Equal(problem == null, box == null);
             Assert.Equal(problem == null ? DialogResult.OK : DialogResult.None, form.DialogResult);

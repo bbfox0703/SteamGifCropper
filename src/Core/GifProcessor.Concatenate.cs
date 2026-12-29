@@ -65,7 +65,7 @@ namespace GifProcessorApp
                 SetStatusText(mainForm, Resources.Status_Done);
 
                 WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
-                    string.Format("GIF concatenation completed successfully!\nSaved as: {0}", settings.OutputFilePath),
+                    string.Format(Resources.Message_ConcatenateComplete, settings.OutputFilePath),
                     Resources.Title_Success,
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
             }

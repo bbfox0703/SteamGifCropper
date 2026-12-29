@@ -21,10 +21,10 @@ namespace GifProcessorApp
             
             if (!isAvailable)
             {
-                string errorPart = string.IsNullOrEmpty(error) ? string.Empty : $"Error: {error}\n";
+                string errorPart = string.IsNullOrEmpty(error) ? string.Empty : string.Format(Resources.Error_Occurred, error) + "\n";
                 string diagMessage = string.Format(SteamGifCropper.Properties.Resources.Mp4ToGif_FFmpegRequiredMessage,
-                                                   ffmpegPath ?? "Not found",
-                                                   ffmpegVersion ?? "N/A",
+                                                   ffmpegPath ?? Resources.Mp4ToGif_FFmpegPathNotFound,
+                                                   ffmpegVersion ?? "-",
                                                    errorPart);
                 WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
                                 diagMessage,
@@ -47,6 +47,8 @@ namespace GifProcessorApp
         {
             int targetFramerate = (int)mainForm.numUpDownFramerate.Value;
             mainForm.Enabled = false;
+            // Moved into place at the end, so a failed run neither leaves a partial file nor destroys an existing one.
+            string temp = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outputPath)), $"{Guid.NewGuid():N}.tmp.gif");
             try
             {
                 mainForm.pBarTaskStatus.Visible = true;
@@ -65,12 +67,30 @@ namespace GifProcessorApp
                 }
 
                 // Drive the bar from FFmpeg's real transcode progress (no more fake delays).
-                await ProcessWithOptimizedCpu(inputPath, outputPath, startTime, duration, clipLength, targetFramerate,
-                    p =>
-                    {
-                        SetProgressBar(mainForm.pBarTaskStatus, p, 100);
-                        SetStatusText(mainForm, $"{SteamGifCropper.Properties.Resources.Status_ConvertingVideo} ({p}%)");
-                    });
+                try
+                {
+                    await ProcessWithOptimizedCpu(inputPath, temp, startTime, duration, clipLength, targetFramerate,
+                        p =>
+                        {
+                            SetProgressBar(mainForm.pBarTaskStatus, p, 100);
+                            SetStatusText(mainForm, $"{SteamGifCropper.Properties.Resources.Status_ConvertingVideo} ({p}%)");
+                        });
+                }
+                catch (FFMpegProcessException ex) when (startTime > TimeSpan.Zero
+                    && ex.Result.StandardError.Any(line => line.Contains("nothing was encoded")))
+                {
+                    // No picture after the start time, although it lies within the clip: the sound lasts longer
+                    // than the picture. FFmpeg leaves an empty file, which is reported below.
+                }
+
+                var converted = new FileInfo(temp);
+                if (!converted.Exists || converted.Length == 0)
+                {
+                    WindowsThemeManager.ShowThemeAwareMessageBox(mainForm, Resources.Mp4ToGif_Error_NoPictures,
+                        Resources.Title_Mp4ToGifError, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+                File.Move(temp, outputPath, true);
 
                 SetProgressBar(mainForm.pBarTaskStatus, 100, mainForm.pBarTaskStatus.Maximum);
                 SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Mp4ToGif_Success);
@@ -143,9 +163,9 @@ namespace GifProcessorApp
             }
             finally
             {
+                if (File.Exists(temp)) File.Delete(temp);
                 mainForm.Enabled = true;
                 SetProgressBar(mainForm.pBarTaskStatus, 0, mainForm.pBarTaskStatus.Maximum);
-                //mainForm.pBarTaskStatus.Visible = false;
                 SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Ready);
             }
         }
@@ -250,7 +270,7 @@ namespace GifProcessorApp
                         // Log process kill failure but don't throw
                         System.Diagnostics.Debug.WriteLine($"Failed to kill FFmpeg process: {ex.Message}");
                     }
-                    return (false, ffmpegPath, null, "FFmpeg process timed out");
+                    return (false, ffmpegPath, null, string.Format(Resources.Error_ProcessTimeout, "FFmpeg", 5));
                 }
 
                 if (process.ExitCode == 0 && (output.Contains("ffmpeg version") || output.Contains("configuration:")))
