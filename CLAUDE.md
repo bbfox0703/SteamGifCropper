@@ -448,6 +448,7 @@ SteamGifCropper/
 - No stubs: `UiTestHost` creates the real `GifToolMainForm` (not shown) and captures message boxes; `UiDriver` operates the real dialogs
 - FFmpeg tests are skipped when FFmpeg is not in PATH
 - The test project uses `ProjectReference`; new source files need no test csproj change
+- `.github/workflows/tests.yml` runs the whole suite on Windows for every branch push; `release.yml` (tag `v*`) publishes a self-contained zip only after it passes
 - `dotnet test` against this project on .NET 10 SDK fails with the legacy VSTest target. Build the test assembly with `dotnet build` and invoke the produced `SteamGifCropper.Tests.exe` directly (it embeds an xUnit v3 runner — pass `-automated` for machine-readable output).
 
 ### External Dependencies

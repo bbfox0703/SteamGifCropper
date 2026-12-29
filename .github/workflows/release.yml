@@ -11,7 +11,12 @@ permissions:
   contents: write
 
 jobs:
+  # 測試沒過就不發佈
+  test:
+    uses: ./.github/workflows/tests.yml
+
   build-and-release:
+    needs: test
     runs-on: windows-latest
 
     steps:
