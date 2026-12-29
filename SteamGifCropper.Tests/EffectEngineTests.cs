@@ -17,36 +17,36 @@ public class EffectEngineTests
     private const double SourceSeconds = FrameCount * DelayCs / 100.0;
     private const double WindowSeconds = 0.4;
 
-    private static readonly Dictionary<string, Func<GifToolMainForm, string, string, bool, bool, Task>> Runners = new()
+    private static readonly Dictionary<string, Func<GifToolMainForm, string, string, bool, bool, double, Task>> Runners = new()
     {
-        ["ripple"] = (form, input, output, isGif, playAlong) => GifProcessor.RunRipple(form, new RippleSettings
+        ["ripple"] = (form, input, output, isGif, playAlong, seconds) => GifProcessor.RunRipple(form, new RippleSettings
         {
             InputFilePath = input, OutputFilePath = output, IsGif = isGif, PlayGifDuringRipple = playAlong,
-            KeepOriginalSize = true, Fps = 10, DurationSeconds = WindowSeconds,
+            KeepOriginalSize = true, Fps = 10, DurationSeconds = seconds,
             TimeDamping = 40, // settles within the window; otherwise the engine extends it until it does
             Drops = { new RippleDrop(30, 20, 0, 1) },
         }),
-        ["wind"] = (form, input, output, isGif, playAlong) => GifProcessor.RunWind(form, new WindSettings
+        ["wind"] = (form, input, output, isGif, playAlong, seconds) => GifProcessor.RunWind(form, new WindSettings
         {
             InputFilePath = input, OutputFilePath = output, IsGif = isGif, PlayGifDuringWind = playAlong,
-            KeepOriginalSize = true, Fps = 10, DurationSeconds = WindowSeconds,
-            Gusts = { new WindGust(0, WindowSeconds, 1) },
+            KeepOriginalSize = true, Fps = 10, DurationSeconds = seconds,
+            Gusts = { new WindGust(0, seconds, 1) },
         }),
-        ["rain"] = (form, input, output, isGif, playAlong) => GifProcessor.RunRain(form, new RainSettings
+        ["rain"] = (form, input, output, isGif, playAlong, seconds) => GifProcessor.RunRain(form, new RainSettings
         {
             InputFilePath = input, OutputFilePath = output, IsGif = isGif, PlayGifDuringRain = playAlong,
-            KeepOriginalSize = true, Fps = 10, DurationSeconds = WindowSeconds,
+            KeepOriginalSize = true, Fps = 10, DurationSeconds = seconds,
         }),
-        ["water"] = (form, input, output, isGif, playAlong) => GifProcessor.RunWater(form, new WaterSettings
+        ["water"] = (form, input, output, isGif, playAlong, seconds) => GifProcessor.RunWater(form, new WaterSettings
         {
             InputFilePath = input, OutputFilePath = output, IsGif = isGif, PlayGifDuringWater = playAlong,
-            KeepOriginalSize = true, Fps = 10, DurationSeconds = WindowSeconds,
+            KeepOriginalSize = true, Fps = 10, DurationSeconds = seconds,
             StartSeconds = 0, FullSeconds = 0.2, FadeOutSeconds = 0.1,
         }),
-        ["quicksand"] = (form, input, output, isGif, playAlong) => GifProcessor.RunQuicksand(form, new QuicksandSettings
+        ["quicksand"] = (form, input, output, isGif, playAlong, seconds) => GifProcessor.RunQuicksand(form, new QuicksandSettings
         {
             InputFilePath = input, OutputFilePath = output, IsGif = isGif, PlayGifDuringFlow = playAlong,
-            KeepOriginalSize = true, Fps = 10, DurationSeconds = WindowSeconds, Layers = 4,
+            KeepOriginalSize = true, Fps = 10, DurationSeconds = seconds, Layers = 4,
         }),
     };
 
@@ -59,7 +59,7 @@ public class EffectEngineTests
     {
         UiTestHost.Run(async ui =>
         {
-            await Runners[effect](ui.Form, input, output, isGif, playAlong);
+            await Runners[effect](ui.Form, input, output, isGif, playAlong, WindowSeconds);
             ui.AssertNoErrors();
             Assert.Single(ui.Messages);
             Assert.True(ui.Form.Enabled, "the form must be usable again afterwards");
@@ -126,12 +126,67 @@ public class EffectEngineTests
         string output = dir.File("out.gif");
         UiTestHost.Run(async ui =>
         {
-            await Runners[effect](ui.Form, dir.File("missing.gif"), output, true, true);
+            await Runners[effect](ui.Form, dir.File("missing.gif"), output, true, true, WindowSeconds);
             var message = Assert.Single(ui.Messages);
             Assert.Equal(System.Windows.Forms.MessageBoxIcon.Error, message.Icon);
             Assert.True(ui.Form.Enabled);
         });
         Assert.False(System.IO.File.Exists(output));
+    }
+
+    [Theory]
+    [MemberData(nameof(Effects))]
+    public void DeclinedMemoryWarning_WritesNothingAndClaimsNoSuccess(string effect)
+    {
+        using var dir = new TempDir();
+        string input = CreateSource(dir), output = dir.File("out.gif");
+        UiTestHost.Run(async ui =>
+        {
+            ui.Answer = System.Windows.Forms.DialogResult.No;
+            using var limit = new MemoryLimit();
+            await Runners[effect](ui.Form, input, output, true, false, 3000); // 30000 frames of 60 x 40: 550 MB
+            Assert.Equal(System.Windows.Forms.MessageBoxButtons.YesNo, Assert.Single(ui.Messages).Buttons);
+            Assert.True(ui.Form.Enabled);
+        });
+        Assert.False(System.IO.File.Exists(output));
+    }
+
+    // Effects are meant to be stacked: every one reads the optimized, partly transparent output of the last.
+    [Theory]
+    [InlineData(766, 150)]
+    [InlineData(774, 151)]
+    public void Effects_CanBeChainedAndThenSplit(int width, int lastPartWidth)
+    {
+        using var dir = new TempDir();
+        string file = GifTestHelper.CreateColorGif(dir.File("0.gif"), width, 24, GifTestHelper.Ramp(FrameCount, DelayCs));
+        UiTestHost.Run(async ui =>
+        {
+            foreach (string effect in Runners.Keys)
+            {
+                string next = dir.File(effect + ".gif");
+                await Runners[effect](ui.Form, file, next, true, true, WindowSeconds);
+                file = next;
+            }
+            string grid = dir.File("grid.gif");
+            await GifProcessor.ApplyGridMosaic(ui.Form, file, grid, new GridMosaicSettings
+            {
+                ColumnsPerSlot = 2, Rows = 1, LineWidth = 4, Style = GridLineStyle.Transparent,
+            });
+            await GifProcessor.StartProcessing(ui.Form, grid);
+            ui.AssertNoErrors();
+        });
+
+        using var chained = GifTestHelper.Load(dir.File("grid.gif"));
+        Assert.Equal((uint)width, chained[0].Width);
+        Assert.Equal(SourceSeconds, GifTestHelper.DurationSeconds(chained), 2);
+        GifTestHelper.AssertColor((240, 0, 0), chained[^1], width - 1, 12);
+
+        using var part = GifTestHelper.LoadSteamPart(dir.File("grid_Part5.gif"));
+        part.Coalesce();
+        Assert.Equal(SourceSeconds, GifTestHelper.DurationSeconds(part), 2);
+        Assert.Equal((uint)lastPartWidth, part[0].Width);
+        GifTestHelper.AssertColor((240, 0, 0), part[^1], lastPartWidth - 1, 12);
+        Assert.Equal(0, GifTestHelper.PixelAt(part[^1], lastPartWidth / 2, 12).A); // the grid line
     }
 
     [Fact]

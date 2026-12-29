@@ -478,12 +478,10 @@ namespace GifProcessorApp
                     GifsicleWrapper.ProcessTimeout = TimeSpan.FromSeconds(timeout);
                 }
 
-                var progress = new Progress<int>(p =>
-                {
-                    SetProgressBar(mainForm.pBarTaskStatus, p, 100);
-                    SetStatusText(mainForm, $"{SteamGifCropper.Properties.Resources.Status_GifsicleOptimizing} ({p}%)");
-                });
-                await GifsicleWrapper.OptimizeGif(inputPath, outputPath, options, progress);
+                SetProgressBar(mainForm.pBarTaskStatus, 50, 100); // gifsicle reports no progress of its own
+                // In memory, because gifsicle writes a broken file when the input is damaged.
+                byte[] optimized = await GifsicleWrapper.OptimizeGifInMemory(File.ReadAllBytes(inputPath), options);
+                File.WriteAllBytes(outputPath, optimized);
                 if (steamReady) ProcessTailByte(outputPath); // gifsicle always writes the standard trailer
 
                 SetProgressBar(mainForm.pBarTaskStatus, 100, 100);

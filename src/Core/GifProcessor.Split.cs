@@ -29,7 +29,11 @@ namespace GifProcessorApp
             };
             if (openFileDialog.ShowDialog() != DialogResult.OK) return;
 
-            string inputFilePath = openFileDialog.FileName;
+            await StartProcessing(mainForm, openFileDialog.FileName);
+        }
+
+        internal static async Task StartProcessing(GifToolMainForm mainForm, string inputFilePath)
+        {
             ImageInputValidator.ValidateGif(inputFilePath);
             try
             {
