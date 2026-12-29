@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using GifProcessorApp;
 
 namespace SteamGifCropper.Tests;
@@ -137,5 +138,42 @@ public class WaterFieldTests
         {
             Assert.True(WaterField.IsUnderwater(x, y, 1.0, 1.0, 20, 10, p), $"({x},{y}) is dry");
         }
+    }
+
+    // 60% full, flat surface: the waterline of a 200 px canvas is 120 px from the side the water comes from.
+    [Theory]
+    [InlineData(WaterDirection.Up)]
+    [InlineData(WaterDirection.Down)]
+    [InlineData(WaterDirection.Left)]
+    [InlineData(WaterDirection.Right)]
+    public void Bubbles_RiseTowardsTheSurfaceAndDissolveBelowIt(WaterDirection direction)
+    {
+        double DepthBelowSurface(WaterBubble b) => direction switch
+        {
+            WaterDirection.Up => b.Y - 80,
+            WaterDirection.Down => 120 - b.Y,
+            WaterDirection.Left => 120 - b.X,
+            _ => b.X - 80,
+        };
+
+        var p = Params(direction);
+        var now = WaterField.Bubbles(1.0, 0.6, 200, 200, p);
+        var soon = WaterField.Bubbles(1.01, 0.6, 200, 200, p);
+
+        Assert.NotEmpty(now);
+        Assert.Equal(now.Length, soon.Length);
+        Assert.All(now.Zip(soon), pair => Assert.True(DepthBelowSurface(pair.Second) < DepthBelowSurface(pair.First)));
+
+        var overTime = Enumerable.Range(0, 200).SelectMany(i => WaterField.Bubbles(i * 0.05, 0.6, 200, 200, p));
+        Assert.All(overTime, b => Assert.InRange(DepthBelowSurface(b), b.R, 120)); // never cut by the waterline
+    }
+
+    [Theory]
+    [InlineData(WaterDirection.Left, 10, 90)]
+    [InlineData(WaterDirection.Right, 90, 10)]
+    public void IsUnderwater_Sideways_FillsFromTheNamedSide(WaterDirection direction, int wetX, int dryX)
+    {
+        Assert.True(WaterField.IsUnderwater(wetX, 5, 1.0, 0.25, 100, 10, Params(direction)));
+        Assert.False(WaterField.IsUnderwater(dryX, 5, 1.0, 0.25, 100, 10, Params(direction)));
     }
 }

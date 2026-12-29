@@ -214,4 +214,40 @@ public class WindFieldTests
         Assert.Equal(1.0, m.DirX, 9);
         Assert.Equal(0.0, m.DirY, 9);
     }
+
+    [Theory]
+    [InlineData(WindFromDirection.TopLeft, 1, 1)]
+    [InlineData(WindFromDirection.TopRight, -1, 1)]
+    [InlineData(WindFromDirection.BottomLeft, 1, -1)]
+    [InlineData(WindFromDirection.BottomRight, -1, -1)]
+    public void DirectionVector_DiagonalsBlowTowardsTheOppositeCorner(WindFromDirection from, int signX, int signY)
+    {
+        var (x, y) = WindField.DirectionVector(from);
+        Assert.Equal((signX, signY), (Math.Sign(x), Math.Sign(y)));
+    }
+
+    // Wavelength 40, speed 100 px/s: the crest sits 10 px ahead of 100 * t along the wind.
+    [Theory]
+    [InlineData(1.0, 0.9, 100, 9.755283)]   // 0.1 s before the gust's peak
+    [InlineData(1.0, 1.0, 110, 10.0)]
+    [InlineData(1.0, 1.1, 120, 9.755283)]
+    [InlineData(-1.0, 1.0, -110, -10.0)]
+    [InlineData(-1.0, 1.1, -120, -9.755283)]
+    public void Displacement_WaveRollsDownwind(double dirX, double t, double crestX, double expectedDx)
+    {
+        var m = GeometricMedium();
+        m.DirX = dirX;
+        Assert.Equal(expectedDx, WindField.Displacement(crestX, 0, t, new[] { new WindGust(0.0, 2.0, 1.0) }, m).Dx, 6);
+    }
+
+    [Fact]
+    public void Displacement_FlutterIsSidewaysOnly()
+    {
+        var m = GeometricMedium();
+        m.FlutterRatio = 0.5;
+        // An eighth of a wave: roll = sin(45 deg), flutter = sin(90 deg).
+        var (dx, dy) = WindField.Displacement(105, 0, 1.0, new[] { new WindGust(0.0, 2.0, 1.0) }, m);
+        Assert.Equal(7.071068, dx, 6);
+        Assert.Equal(5.0, dy, 6);
+    }
 }

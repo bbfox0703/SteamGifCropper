@@ -99,4 +99,16 @@ public class GifEffectWindowTests
     {
         Assert.Equal(expected, GifEffectWindow.FramePhase(frame, 2, 6), 6);
     }
+
+    [Theory]
+    [InlineData(0.6, 0.1, 2, 3)]
+    [InlineData(0.3, 0.3, 1, 2)]    // both ends snap to the nearest frame change
+    [InlineData(1.0, 0.3, 3, 4)]    // inside the long last frame
+    [InlineData(5.0, 0.2, 3, 4)]    // starts past the end: slides back to the end
+    [InlineData(0.0, 1.9, 0, 4)]    // closer to the end of the clip than to the last frame's start
+    public void ResolveFrames_UnevenDelays(double start, double duration, int expectedStart, int expectedEnd)
+    {
+        double[] frames = { 0.0, 0.5, 0.6, 0.7 }; // the last frame is held until 2.0
+        Assert.Equal((expectedStart, expectedEnd), GifEffectWindow.ResolveFrames(frames, 2.0, start, duration));
+    }
 }

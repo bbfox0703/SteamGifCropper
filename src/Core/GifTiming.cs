@@ -89,7 +89,7 @@ namespace GifProcessorApp
 
         // Shared timeline for clips shown side by side, each at its own speed. It lasts as long as the
         // shortest animation; stills (one frame) just hold. Steps start at every frame change of any clip,
-        // except that changes closer than MinDelayCs to the previous step are folded into the next one.
+        // except that a change closer than MinDelayCs to the previous step is shown together with it.
         public static List<(int DelayCs, int[] FrameIndices)> AlignClips(IReadOnlyList<int[]> clips)
         {
             var animated = clips.Where(c => c.Length > 1).ToList();
@@ -120,7 +120,8 @@ namespace GifProcessorApp
             for (int i = 0; i < starts.Count; i++)
             {
                 long end = i + 1 < starts.Count ? starts[i + 1] : total;
-                steps.Add(((int)(end - starts[i]), clips.Select(c => FrameIndexAt(c, starts[i], loop: false)).ToArray()));
+                long shown = Math.Min(starts[i] + MinDelayCs - 1, end - 1); // includes the changes folded into this step
+                steps.Add(((int)(end - starts[i]), clips.Select(c => FrameIndexAt(c, shown, loop: false)).ToArray()));
             }
             return steps;
         }

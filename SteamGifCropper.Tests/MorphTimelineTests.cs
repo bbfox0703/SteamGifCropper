@@ -96,4 +96,18 @@ public class MorphTimelineTests
         Assert.Equal(13 + 140, TotalCs(t));
         Assert.All(t, f => Assert.True(f.DelayCs >= GifTiming.MinDelayCs));
     }
+
+    [Fact]
+    public void UnevenDelays_BContinuesWhereTheMorphLeftIt()
+    {
+        var t = MorphTimeline.Build(new[] { 3, 50, 7 }, new[] { 5, 40, 5, 30 }, 0.2, 0.4, 10);
+        const int None = MorphFrame.None;
+        Assert.Equal(new[]
+        {
+            (0, None, 3), (1, None, 17),                        // A alone for 20 cs
+            (1, 0, 10), (1, 1, 10), (1, 1, 10), (1, 1, 10),     // A and B both keep playing
+            (None, 1, 5), (None, 2, 5), (None, 3, 30),          // 5 cs of B's second frame are left
+        }, t.Select(f => (f.IndexA, f.IndexB, f.DelayCs)));
+        Assert.Equal(new[] { 0.0, 0.1, 0.2, 0.3 }, t.Where(IsMorph).Select(f => f.ElapsedSeconds));
+    }
 }
