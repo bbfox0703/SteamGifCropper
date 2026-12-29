@@ -328,18 +328,22 @@ namespace GifProcessorApp
             mainForm.pBarTaskStatus.Visible = true;
             SetProgressBar(mainForm.pBarTaskStatus, 0, 100);
             mainForm.Enabled = false;
+            // Moved into place at the end, so a failed run neither leaves a partial file nor destroys an existing one.
+            string temp = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outputFilePath)), $"{Guid.NewGuid():N}.tmp.gif");
             try
             {
                 try
                 {
-                    await ReverseWithFfmpeg(mainForm, inputFilePath, outputFilePath, (int)mainForm.numUpDownFramerate.Value);
+                    await ReverseWithFfmpeg(mainForm, inputFilePath, temp, (int)mainForm.numUpDownFramerate.Value);
+                    File.Move(temp, outputFilePath, true);
                 }
                 catch (Exception ex)
                 {
                     SetStatusText(mainForm, Resources.Status_FFmpegFallback);
                     try
                     {
-                        await Task.Run(() => ReverseWithMagick(mainForm, inputFilePath, outputFilePath));
+                        await Task.Run(() => ReverseWithMagick(mainForm, inputFilePath, temp));
+                        File.Move(temp, outputFilePath, true);
                     }
                     catch (Exception fallbackEx)
                     {
@@ -359,6 +363,7 @@ namespace GifProcessorApp
             }
             finally
             {
+                if (File.Exists(temp)) File.Delete(temp);
                 mainForm.Enabled = true;
                 SetProgressBar(mainForm.pBarTaskStatus, 0, 100);
                 SetStatusText(mainForm, Resources.Status_Ready);

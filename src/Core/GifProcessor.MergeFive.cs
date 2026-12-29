@@ -85,6 +85,7 @@ namespace GifProcessorApp
             finally
             {
                 mainForm.Enabled = true;
+                SetProgressBar(mainForm.pBarTaskStatus, 0, 100);
                 foreach (var clip in clips) clip.Dispose();
             }
         }

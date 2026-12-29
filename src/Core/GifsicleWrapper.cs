@@ -233,6 +233,11 @@ public class GifsicleWrapper
         {
             throw new Exception($"Gifsicle failed (exit code {process.ExitCode}): {error}");
         }
+        if (output.Length == 0)
+        {
+            // gifsicle reports success for a GIF that ends before its first picture.
+            throw new InvalidDataException("Gifsicle found no pictures in the GIF.");
+        }
 
         return output;
     }

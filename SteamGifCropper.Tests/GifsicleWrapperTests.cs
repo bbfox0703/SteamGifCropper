@@ -59,6 +59,14 @@ public class GifsicleWrapperTests
     }
 
     [Fact]
+    public async Task OptimizeGifInMemory_GifWithoutPictures_Throws()
+    {
+        // A header and nothing else. Zero bytes of output would pass for a perfectly small file in auto-fit.
+        byte[] input = { (byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'9', (byte)'a', 10, 0, 10, 0, 0, 0, 0 };
+        await Assert.ThrowsAsync<InvalidDataException>(() => GifsicleWrapper.OptimizeGifInMemory(input));
+    }
+
+    [Fact]
     public async Task OptimizeGif_NonexistentInput_Throws()
     {
         string input = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName(), "missing.gif");

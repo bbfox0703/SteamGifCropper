@@ -48,6 +48,7 @@ internal static class UiTestHost
                 {
                     session.Messages.Add(new ShownMessage(text, caption, buttons, icon));
                 }
+                Application.DoEvents(); // a real message box keeps the message loop running
                 return session.Answer;
             };
 

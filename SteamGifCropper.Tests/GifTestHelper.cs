@@ -14,6 +14,17 @@ internal sealed class TempDir : IDisposable
     public void Dispose() => Directory.Delete(Path, true);
 }
 
+/// <summary>
+/// Lowers ImageMagick's memory limit so that the app's large-memory warning appears from 512 MB (its
+/// lowest threshold) on every machine.
+/// </summary>
+internal sealed class MemoryLimit : IDisposable
+{
+    private readonly ulong _original = ResourceLimits.Memory;
+    public MemoryLimit() => ResourceLimits.Memory = 512UL * 1024 * 1024;
+    public void Dispose() => ResourceLimits.Memory = _original;
+}
+
 internal static class GifTestHelper
 {
     public static string CreateGradientGif(string directory, int width, int height, int frames, string startColor, string endColor)

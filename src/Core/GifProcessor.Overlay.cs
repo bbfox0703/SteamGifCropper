@@ -113,6 +113,25 @@ namespace GifProcessorApp
             int moveCount = dialog.MoveCount;
             bool infiniteMovement = dialog.InfiniteMovement;
 
+            await RunOverlay(mainForm, basePath, overlayPath, outputPath, (baseCollection, overlayCollection, resultCollection) =>
+            {
+                if (useStaticOverlay)
+                {
+                    ProcessStaticOverlay(mainForm, baseCollection, overlayCollection, resultCollection,
+                        staticOverlayX, staticOverlayY, resampleBase);
+                }
+                else
+                {
+                    ProcessMovingOverlay(mainForm, baseCollection, overlayCollection, resultCollection,
+                        movementDirection, stepPixels, moveCount, infiniteMovement, staticOverlayX, staticOverlayY);
+                }
+            });
+        }
+
+        // `compose` fills the result (third collection) from the base and the overlay, on a background thread.
+        internal static async Task RunOverlay(GifToolMainForm mainForm, string basePath, string overlayPath, string outputPath,
+            Action<MagickImageCollection, MagickImageCollection, MagickImageCollection> compose)
+        {
             mainForm.Enabled = false;
             SetProgressRange(mainForm, 0, 100);
             SetProgressBar(mainForm.pBarTaskStatus, 0, 100);
@@ -126,16 +145,7 @@ namespace GifProcessorApp
                     using var overlayCollection = LoadCoalesceWithProgress(mainForm, overlayPath);
                     using var resultCollection = new MagickImageCollection();
 
-                    if (useStaticOverlay)
-                    {
-                        ProcessStaticOverlay(mainForm, baseCollection, overlayCollection, resultCollection,
-                            staticOverlayX, staticOverlayY, resampleBase);
-                    }
-                    else
-                    {
-                        ProcessMovingOverlay(mainForm, baseCollection, overlayCollection, resultCollection,
-                            movementDirection, stepPixels, moveCount, infiniteMovement, staticOverlayX, staticOverlayY);
-                    }
+                    compose(baseCollection, overlayCollection, resultCollection);
 
                     RunMagickWithProgress(mainForm, resultCollection,
                         SteamGifCropper.Properties.Resources.Status_MappingSharedPalette, () => resultCollection.Quantize());
