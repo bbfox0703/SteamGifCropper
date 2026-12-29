@@ -42,21 +42,21 @@ dotnet run --project SteamGifCropper.csproj -- --memory-limit=2048 --disk-limit=
 dotnet build SteamGifCropper.Tests/SteamGifCropper.Tests.csproj
 
 # Run all tests via the xUnit v3 embedded runner
-& .\SteamGifCropper.Tests\bin\Debug\net10.0-windows\SteamGifCropper.Tests.exe
+& .\SteamGifCropper.Tests\bin\Debug\net10.0-windows10.0.17763.0\SteamGifCropper.Tests.exe
 
 # Filter by class or method (xUnit v3 runner syntax)
-& .\SteamGifCropper.Tests\bin\Debug\net10.0-windows\SteamGifCropper.Tests.exe -class GifProcessorTests
+& .\SteamGifCropper.Tests\bin\Debug\net10.0-windows10.0.17763.0\SteamGifCropper.Tests.exe -class SteamGifCropper.Tests.CoreEngineTests
 
 # Machine-readable output (useful from scripts/CI)
-& .\SteamGifCropper.Tests\bin\Debug\net10.0-windows\SteamGifCropper.Tests.exe -automated
+& .\SteamGifCropper.Tests\bin\Debug\net10.0-windows10.0.17763.0\SteamGifCropper.Tests.exe -automated
 ```
 
 > **Note:** `dotnet test` against this project on the .NET 10 SDK currently emits
 > `Testing with VSTest target is no longer supported by Microsoft.Testing.Platform on .NET 10 SDK and later`.
 > Invoking the produced `.exe` directly is the supported path until the test runner config is migrated.
 
-**Test Framework:** xUnit v3 on Microsoft.Testing.Platform
-**Test Project:** `SteamGifCropper.Tests/` uses file linking (`<Compile Include="..\src\Core\*.cs">`) to include classes under test
+**Test Framework:** xUnit v3 (package 4.x) on Microsoft.Testing.Platform
+**Test Project:** `SteamGifCropper.Tests/` references the app project (`ProjectReference` + `InternalsVisibleTo`), so tests run the real engine and the real main form
 
 ### Python Environment
 This repo contains no Python code; building, testing and publishing need only the .NET SDK. For any
@@ -99,7 +99,7 @@ The application follows a specific initialization sequence:
   - Memory management and resource limit enforcement
   - Integration with Magick.NET (ImageMagick)
 - **Key Operations:**
-  - Steam-specific splitting: 766px/774px wide GIFs → 5 parts with 100px height extension
+  - Steam-specific splitting: 766px/774px wide GIFs → 5 parts
   - Tail byte modification: Changes last byte from `0x3B` to `0x21` for Steam compatibility
   - Dynamic (overlap) transition effects for concatenation: fade, cross-fade, slide, zoom, iris, wipe, dip-to-black, blur dissolve, dissolve, ripple (both clips keep playing through the transition; the overlap shortens the join)
   - Palette optimization and quantization
@@ -142,7 +142,7 @@ Each dialog handles one specific operation type:
 > `JigsawGeometry.cs`, `BrickField.cs`, `WaterField.cs`, `MorphSettings.cs` (`MorphTimeline`) (+ the
 > Magick-side `RippleRenderer.cs`, `GridMosaicRenderer.cs`, `RaindropRevealRenderer.cs`,
 > `TileFlipRenderer.cs`, `SpotlightRenderer.cs`, `JigsawRenderer.cs`, `BrickRenderer.cs`,
-> `WaterRenderer.cs`) — linked into the test project (pure files only).
+> `WaterRenderer.cs`).
 > The A→B morph uses its own `pre-roll + morph window + remaining-B` timeline (total = pre-roll + B
 > duration), distinct from the concat overlap model; it lives in `GifProcessor.Morph.cs` /
 > `MorphTransitionDialog`, not in `TransitionGenerator`.
@@ -166,7 +166,7 @@ GifProcessor → MagickImageCollection → MagickImage (per frame)
 - **Frame Manipulation:** Crop via `MagickGeometry`, resize, composite with `CompositeOperator.Over`
 - **Scrolling:** `.Roll(offsetX, offsetY)` for wrap-around scrolling effects
 - **Palette:** Quantization to 256 colors, dithering options (ro64, o8, default), `.Optimize()`
-- **GIF Writing:** LZW compression, transparency optimization, custom defines via `GifWriteDefines`
+- **GIF Writing:** LZW compression, transparency optimization
 - **Animation Timing:** Uses `AnimationDelay` and `AnimationTicksPerSecond` properties
 
 **Resource Management:**
@@ -177,7 +177,7 @@ GifProcessor → MagickImageCollection → MagickImage (per frame)
 
 ### FFmpeg Integration
 
-**Wrapper:** FFMpegCore NuGet package (v5.4.0)
+**Wrapper:** FFMpegCore NuGet package (v6.0.0)
 
 **Configuration:** Via `App.config`:
 - `FFmpeg.TimeoutSeconds` - Default: 300 seconds
@@ -186,6 +186,9 @@ GifProcessor → MagickImageCollection → MagickImage (per frame)
 **Use Cases:**
 1. **MP4 to GIF Conversion** - Extracts time segments with start/duration controls
 2. **GIF Reversal** - Uses `-vf reverse` filter (fallback to ImageMagick if unavailable)
+3. **Resize / change FPS** - `GifProcessor.Resize.cs` (fallback to ImageMagick if unavailable, cancellable)
+
+All runs go through `RunFfmpeg(processor, cancellationToken)` in `GifProcessor.cs`.
 
 **Requirements:** FFmpeg must be installed and available in system PATH
 
@@ -204,7 +207,9 @@ GifProcessor → MagickImageCollection → MagickImage (per frame)
 
 **Location:** bundled — `tools/gifsicle/gifsicle.exe` (GPL, shipped with its `COPYING`) is copied next to the app; `GifsicleWrapper` uses it when present and falls back to `gifsicle` on PATH
 
-**Usage:** Optional post-processing step after ImageMagick operations
+**Usage:** Optional post-processing step after ImageMagick operations. `GifSizeFitter` searches for the
+best colors/lossy pair that meets a target size; the result is never larger than the source.
+Files with non-ASCII paths are piped through stdin/stdout.
 
 ### Configuration System
 
@@ -259,16 +264,16 @@ GifProcessor → MagickImageCollection → MagickImage (per frame)
 
 ### Supported GIF Widths
 - **766px** - Standard format (150px per part, 4px gaps)
-- **774px** - Alternative format (150px per part, 6px gaps)
+- **774px** - Alternative format (150px for part 1, 151px for the others, 5px gaps)
 
 ### 766px Cropping Ranges
 | Part   | X Coordinate Range |
 |--------|-------------------|
 | Part 1 | 0 - 149           |
-| Part 2 | 153 - 303         |
-| Part 3 | 307 - 457         |
-| Part 4 | 461 - 611         |
-| Part 5 | 615 - end         |
+| Part 2 | 154 - 303         |
+| Part 3 | 308 - 457         |
+| Part 4 | 462 - 611         |
+| Part 5 | 616 - 765         |
 
 ### 774px Cropping Ranges
 | Part   | X Coordinate Range |
@@ -277,12 +282,12 @@ GifProcessor → MagickImageCollection → MagickImage (per frame)
 | Part 2 | 155 - 305         |
 | Part 3 | 311 - 461         |
 | Part 4 | 467 - 617         |
-| Part 5 | 623 - end         |
+| Part 5 | 623 - 773         |
 
 ### Special Processing
-- Each part gets **100px transparent height extension** at bottom
+- A 100px transparent extension is added while a part is processed; optimization trims it again
 - GIF tail byte modified: `0x3B` → `0x21` for Steam compatibility
-- Header bytes 8-9 adjusted for height changes
+- Header bytes 8-9 (canvas height) always hold the source height
 - Each output file must be ≤ 5MB for Steam upload
 
 ## Important Patterns and Conventions
@@ -307,6 +312,18 @@ IProgress<(int current, int total, string status)>
 - **FFmpeg** (MP4→GIF, reverse) drives the bar from FFMpegCore's `NotifyOnProgress(Action<double>,
   TimeSpan total)` (total = the requested segment, or the FFProbe clip length).
 
+### Loading, Timing and Frames
+- `LoadCoalesceWithProgress` normalises every source: Steam tail `0x21` accepted in memory (source files
+  are never modified), alpha channel on every frame, CMYK → sRGB, EXIF orientation applied, delays in
+  1/100 s with 0 read as 10.
+- Timing math lives in `GifTiming.cs`. Use `FrameDelayCs(i, fps)` for generated frames, not a fixed
+  `round(100/fps)`, which drifts. GIF players honour at most 50 fps.
+- Effects build their frames through `GifProcessor.EffectFrames.cs` (`BuildPlayAlong`,
+  `BuildEffectThenPlay`, `BuildFrames`); renderers sample pixels through `RgbaPixels.cs` (alpha-weighted).
+- Quantize with `ColorSpace.sRGB`; ImageMagick's `RGB` is linear and darkens the result.
+- Operations that hold every frame call `ConfirmLargeCanvas` / `ConfirmLargeMemory` before allocating.
+- Dialogs share `DialogHelpers` (pickers, output checks) and `DialogLayout`.
+
 ### Async/Await Pattern
 - All long-running operations are async to keep UI responsive
 - `Application.DoEvents()` used in synchronous sections
@@ -326,8 +343,7 @@ IProgress<(int current, int total, string status)>
 
 ### Testability
 - `GifsicleWrapper` uses delegate injection for process execution
-- `WindowsThemeManager` accepts `IRegistryProvider` interface
-- Test project uses file linking to include classes under test
+- `WindowsThemeManager` accepts `IRegistryProvider`; `WindowsThemeManager.MessageBoxHandler` lets tests answer message boxes
 - Separation of UI and processing logic
 
 ## Project Structure
@@ -340,9 +356,12 @@ SteamGifCropper/
 │   │   ├── GifProcessor.cs                 # Core engine: shared helpers; operations live in the GifProcessor.<Op>.cs partials
 │   │   ├── GifsicleWrapper.cs              # Gifsicle integration
 │   │   ├── GifSizeFitter.cs                # Auto-fit-to-≤5MB pipe for gifsicle
-│   │   ├── GifWriteDefines.cs              # Custom GIF write settings
+│   │   ├── GifTiming.cs                    # Pure frame-timing math (delays, resampling, clip alignment)
+│   │   ├── GifInfo.cs                      # Canvas size / playback rate of a file
+│   │   ├── RgbaPixels.cs                   # Alpha-weighted sampling and blending for the renderers
+│   │   ├── GifProcessor.EffectFrames.cs    # Shared effect frame builders
 │   │   ├── GifConcatenationSettings.cs
-│   │   ├── TransitionGenerator.cs          # Dynamic (running-frame) transitions; pure GetFrameCount + per-frame renderers (linked into the test project)
+│   │   ├── TransitionGenerator.cs          # Dynamic (running-frame) transitions; pure frame counts + per-frame renderers
 │   │   ├── ImageInputValidator.cs
 │   │   ├── ScrollDirection.cs
 │   │   ├── GifEffectWindow.cs              # Pure [start,duration] frame-window math (slot/quicksand)
@@ -365,11 +384,13 @@ SteamGifCropper/
 │   │   ├── GTMainForm.Designer.cs
 │   │   └── GTMainForm.resx
 │   ├── Dialogs/                            # operation dialogs (inline forms; most have no .Designer/.resx)
+│   │   ├── DialogHelpers.cs                # Shared pickers and output checks
+│   │   ├── DialogLayout.cs                 # Shared layout helpers
 │   │   ├── ConcatenateGifsDialog.*
 │   │   ├── MergeGifsDialog.*
 │   │   ├── MergeFiveGifsDialog.*
 │   │   ├── Mp4ToGifDialog.*
-│   │   ├── OverlayGifDialog.*              # has .ja.resx and .zh-TW.resx
+│   │   ├── OverlayGifDialog.*
 │   │   ├── ResizeNfpsGifDialog.*
 │   │   ├── ScrollStaticImageDialog.*
 │   │   ├── GridMosaicDialog.cs
@@ -396,8 +417,11 @@ SteamGifCropper/
 ├── SteamGifCropper.csproj
 ├── SteamGifCropper.sln
 └── SteamGifCropper.Tests/                  # xUnit v3 test project
-    ├── GifProcessorTests.cs
-    ├── GifsicleWrapperTests.cs
+    ├── UiTestHost.cs                       # Runs the real main form on an STA thread, answers message boxes
+    ├── UiDriver.cs                         # Clicks and fills in the real forms and dialogs
+    ├── GifTestHelper.cs                    # Small generated GIFs
+    ├── *EngineTests.cs                     # Operations run through the real engine
+    ├── *Tests.cs                           # Pure math, renderers, dialogs, localization, gifsicle
     └── TestData/                           # Test GIF files
 ```
 
@@ -421,8 +445,9 @@ SteamGifCropper/
 ### Testing Approach
 - xUnit v3 framework, running on Microsoft.Testing.Platform (`xunit.v3` package)
 - Test data in `SteamGifCropper.Tests/TestData/`
-- Stubs for main components (`GifProcessor.Stub.cs`, `GifToolMainForm.Stub.cs`)
-- File linking from main project to avoid duplication — `<Compile Include="..\src\Core\*.cs">` etc. If you move a source file, update the test csproj include paths to match.
+- No stubs: `UiTestHost` creates the real `GifToolMainForm` (not shown) and captures message boxes; `UiDriver` operates the real dialogs
+- FFmpeg tests are skipped when FFmpeg is not in PATH
+- The test project uses `ProjectReference`; new source files need no test csproj change
 - `dotnet test` against this project on .NET 10 SDK fails with the legacy VSTest target. Build the test assembly with `dotnet build` and invoke the produced `SteamGifCropper.Tests.exe` directly (it embeds an xUnit v3 runner — pass `-automated` for machine-readable output).
 
 ### External Dependencies

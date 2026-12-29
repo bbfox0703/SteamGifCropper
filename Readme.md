@@ -49,14 +49,14 @@ SteamGifCropper 是一個設計為 **Steam 工作坊個人展示櫃**的小工�
 ## 功能
 
 - **檢查 GIF 寬度**：建議使用寬度為 **766px** 的來源檔（亦支援 **774px**）。
-- **自動裁切**：依預設範圍將 GIF 分成五段，並在每段底部延伸 **100px** 透明區塊，同時保留原始幀延遲。
-- **透明與高度調整**：為新增區域套用相同透明色，並還原原始高度位元資訊。
+- **自動裁切**：依 Steam 展示櫃的預設範圍將 GIF 分成五段，保留原始幀延遲與顯示高度，並自動套用 Steam 所需的檔尾位元組。
+- **直接讀取 Steam 檔**：已改過檔尾（`0x21`）的切割檔可以直接當成任何功能的來源，不會改動來源檔。
 - **縮放至 766px 寬度**：提供具有進度回饋的快速縮放工具。
 - **尾位元工具**：可批次將多個 GIF 檔案的最後一個位元組在 `0x3B`／`0x21` 之間切換。
-- **合併並再次切割五個 GIF**：自動將輸入檔縮放（約 153px），對齊時間並建立共用調色盤，合併成 766px 預覽後再切回五個展示檔。
-- **並排合併 2～5 個 GIF**：不調整寬度直接拼接，提供共用調色盤選項並在 FPS 差異過大時提出警示。
+- **合併並再次切割五個 GIF**：自動將輸入檔縮放（約 153px），對齊時間並建立共用調色盤，合併成 766px 預覽後再切回五個展示檔；已有同名合併檔時會自動編號，不會覆蓋。
+- **並排合併 2～5 個 GIF**：不調整寬度直接拼接並使用共用調色盤；FPS 不同的來源各自維持原速，總長以最短的動畫為準。
 - **串接 GIF 與轉場效果**：將多個 GIF 串成單一動畫，可統一 FPS／尺寸／調色盤，並加上轉場。轉場為**動態式**（兩段在過場期間都持續播放）：淡入淡出、交叉淡化、滑動、縮放、圓形虹膜、擦除、先暗再進、模糊溶解、溶解，以及水波紋轉場。
-- **逆向播放 GIF**：產生反向播放版本的 GIF。
+- **逆向播放 GIF**：產生反向播放版本的 GIF（優先使用 FFmpeg，沒有安裝時改用 ImageMagick）。
 - **MP4 → GIF 轉檔**：透過 FFmpeg 指定起始時間與長度進行轉換。
 - **GIF 重疊功能**：將一個 GIF 疊加在另一個 GIF 上，輸出新的動畫。
 - **捲動動畫**：讓靜態圖片或現有 GIF 依指定方向、步進、週期及自動計算的循環時間進行捲動。
@@ -69,8 +69,8 @@ SteamGifCropper 是一個設計為 **Steam 工作坊個人展示櫃**的小工�
 - **灌水 + 水中氣泡**：水從指定方向上升淹沒畫面，水面下產生折射並透過多層上升的氣泡（透鏡效果）觀看，可設定泡泡大小、層數與**泡泡顏色**。
   > 以上創意效果輸出**單一 766px 全寬 GIF（不自動分割）**，方便彼此串接，要切 5 份時再用主視窗「切割 GIF」。
 - **A→B 疊圖轉換**：將 A 圖／GIF 漸變成 B，提供多種轉場風格（雨滴顯現、方塊翻轉、聚光燈、拼圖、磚塊掉落、灌水），採「前導播放 A → 轉場 → 播放 B 剩餘」的時間軸，同樣輸出單一 766px GIF。
-- **調整 GIF 尺寸與 FPS**：使用 FFmpeg（若可用）重新輸出 GIF，並提供鎖定長寬比選項。
-- **gifsicle 後處理**：呼叫 `gifsicle.exe` 進行調色盤最佳化、Lossy 壓縮與抖動設定。
+- **調整 GIF 尺寸與 FPS**：重新輸出 GIF 並維持播放速度，可鎖定長寬比、可中途取消（優先使用 FFmpeg，沒有安裝時改用 ImageMagick）。
+- **gifsicle 後處理**：呼叫 `gifsicle.exe` 進行調色盤最佳化、Lossy 壓縮與抖動設定，並可自動壓到指定大小（例如 Steam 的 5 MB 上限）。
 - **資源限制保護**：遵守 Magick.NET 設定的記憶體／磁碟限制，避免耗盡系統資源。
 - **多語系與主題**：介面支援繁體中文／英文／日文，並自動切換 Windows 淺色／深色主題。
 
@@ -79,7 +79,7 @@ SteamGifCropper 是一個設計為 **Steam 工作坊個人展示櫃**的小工�
 ## 系統需求
 
 - **操作系統**：Windows 10 1809（build 17763）或更高版本
-- **Runtime**：.NET 10 runtime
+- **Runtime**：需安裝 .NET 10 Desktop Runtime (x64)；自行建置時需要 .NET 10 SDK。
 - **依賴函式庫**：Magick.NET（基於 ImageMagick）-- 已經內含於zip檔中
 - **FFMPEG**：使用FFMPEG功能的部份，系統要先裝好FFMPEG，並設定在OS系統環境變數 **PATH** 中，否則會無法呼叫。可以直接使用 Powershell 7 下指令：`winget install ffmpeg` 安裝。
 - **gifsicle.exe外部程式**：`gifsicle.exe` 現已隨程式內建（放在執行檔旁），無需另行安裝；若內建檔案遺失，會改用 OS 系統環境變數 **PATH** 中的版本作為備援。
@@ -122,7 +122,7 @@ SteamGifCropper.exe --memory-limit=2048 --disk-limit=8192
   [原始檔案名稱]_Part4.gif
   [原始檔案名稱]_Part5.gif
   ```
-單一檔案不得大於5MB，否則上傳不了Steam，如果單一檔案大於5MB，可以針對來源GIF做調整、或是使用其它工具例如EZGif單獨調整該分割檔，但是請記得最後要再修改檔案尾位元。
+單一檔案不得大於 5MB，否則上傳不了 Steam。如果超過，可以啟用 gifsicle 面板的自動壓縮（指定目標大小），或調整來源 GIF；若改用 EZGif 等其它工具單獨調整分割檔，最後記得要再修改檔案尾位元。
 
 ### GIF 覆蓋功能
 1. 點選 **Overlay GIF** 按鈕，選擇要處理的基底 GIF。
@@ -132,8 +132,8 @@ SteamGifCropper.exe --memory-limit=2048 --disk-limit=8192
 > 注意：疊加高解析度或大型 GIF 時，視設定可能會佔用大量記憶體。
 
 ### 並排合併 2～5 個 GIF
-- 保留原始寬度直接拼接，支援建立共用調色盤。
-- 偵測到來源 GIF 的 FPS 差異時會提出警示，便於事先調整。
+- 保留原始寬度直接拼接，並為整個結果建立共用調色盤。
+- 每個來源維持自己的播放速度，總長以最短的動畫為準；靜態圖片會停留到結束。
 
 ### 合併並重新切割五個 GIF
 1. 點選 **Merge & Split** 並依序加入五個 GIF 檔案。
@@ -155,18 +155,18 @@ SteamGifCropper.exe --memory-limit=2048 --disk-limit=8192
 ---
 
 ## 檔案裁切範圍定義 -- **766px**
-### **150px** each, **4px** gap
+### 各 **150px**，間隔 **4px**
 
 | 檔案部分   | X 座標範圍 |
 |------------|------------|
 | Part 1     | 0 - 149    |
-| Part 2     | 153 - 303  |
-| Part 3     | 307 - 457  |
-| Part 4     | 461 - 611  |
-| Part 5     | 615 - 剩下  |
+| Part 2     | 154 - 303  |
+| Part 3     | 308 - 457  |
+| Part 4     | 462 - 611  |
+| Part 5     | 616 - 765  |
 
 ## 檔案裁切範圍定義 -- **774px**
-### **150px** each, **6px** gap
+### **150px**（Part 1）／**151px**（其餘），間隔 **5px**
 
 | 檔案部分   | X 座標範圍 |
 |------------|------------|
@@ -174,7 +174,7 @@ SteamGifCropper.exe --memory-limit=2048 --disk-limit=8192
 | Part 2     | 155 - 305  |
 | Part 3     | 311 - 461  |
 | Part 4     | 467 - 617  |
-| Part 5     | 623 - 剩下  |
+| Part 5     | 623 - 773  |
 
 ---
 
@@ -247,14 +247,14 @@ SteamGifCropper is a small tool designed for the **Steam Workshop Personal Showc
 ## Features
 
 - **Check GIF width** – accepts source GIFs with a width of **766px** (preferred) or **774px**.
-- **Automatic slicing** – splits a GIF into five parts and extends each slice with **100px** of transparent space while keeping frame delays intact.
-- **Transparent adjustments** – sets the added strip to the same transparent color and restores the original height bytes.
+- **Automatic slicing** – splits a GIF into the five Steam showcase ranges, keeps frame delays and display height intact, and applies the tail byte Steam needs.
+- **Reads Steam-ready files** – parts whose tail byte was already changed (`0x21`) can be used as the source of any operation; the source file is never modified.
 - **Scale to 766px width** – resize any GIF to 766px wide with progress feedback.
 - **Tail byte utilities** – batch toggle the final byte between `0x3B`/`0x21` for multiple GIF files.
-- **Merge & split five GIFs** – resize inputs (~153px each), sync durations, build a shared palette, merge to 766px, then reslice into five showcase-ready parts.
-- **Merge 2–5 GIFs side by side** – compose inputs without resizing, with shared palette options and FPS mismatch warnings.
+- **Merge & split five GIFs** – resize inputs (~153px each), sync durations, build a shared palette, merge to 766px, then reslice into five showcase-ready parts. An existing merged file is never overwritten; the new one gets a number.
+- **Merge 2–5 GIFs side by side** – compose inputs without resizing, with a shared palette. Sources with different frame rates each keep their own speed; the result is as long as the shortest animation.
 - **Concatenate GIFs with transitions** – combine multiple GIFs into a single animation, unify FPS/dimensions/palette, and add an optional transition. Transitions are *dynamic* (both clips keep playing through the cut): fade, cross-fade, slide, zoom, iris, wipe, dip-to-black, blur dissolve, dissolve, and a ripple transition.
-- **Reverse playback** – generate a reversed copy of a GIF.
+- **Reverse playback** – generate a reversed copy of a GIF (FFmpeg when available, otherwise ImageMagick).
 - **MP4 → GIF conversion** – uses FFmpeg to convert a segment (custom start time and duration) into GIF format.
 - **Overlay GIFs** – position one GIF atop another to create composite animations.
 - **Scrolling animations** – create scrolling GIFs from still images or existing GIFs with direction, step size, auto-duration and loop options.
@@ -267,8 +267,8 @@ SteamGifCropper is a small tool designed for the **Steam Workshop Personal Showc
 - **Water fill + bubbles** – water rises and floods the canvas from a chosen direction; below the surface the image is refracted and seen through multiple layers of rising lensing bubbles, with adjustable bubble size, layers and **bubble colour**.
   > These creative effects output a **single full-width 766px GIF (no auto-split)** so they can be chained; split into five with the main "Split GIF" button when ready.
 - **A→B morph transition** – morph image/GIF A into B with several styles (raindrop reveal, tile flip, spotlight, jigsaw, brick drop, water fill); it uses a "pre-roll A → morph → remaining B" timeline and also outputs a single 766px GIF.
-- **Resize & change frame rate** – adjust width, height and FPS (FFmpeg-based when available) with optional aspect ratio lock.
-- **gifsicle support** – call `gifsicle.exe` for palette optimization, lossy compression and dithering.
+- **Resize & change frame rate** – adjust width, height and FPS without changing the playback speed, with optional aspect ratio lock; can be cancelled (FFmpeg when available, otherwise ImageMagick).
+- **gifsicle support** – call `gifsicle.exe` for palette optimization, lossy compression and dithering, or let it shrink files to a target size automatically (such as Steam's 5 MB limit).
 - **Resource limit awareness** – enforces Magick.NET memory/disk limits to avoid exhausting system resources.
 - **Multi-language & theming** – Traditional Chinese, English and Japanese UI with automatic light/dark theme support.
 
@@ -277,7 +277,7 @@ SteamGifCropper is a small tool designed for the **Steam Workshop Personal Showc
 ## System Requirements
 
 - **Operating System**: Windows 10 1809 (build 17763) or higher
-- **Runtime**: .NET 10 runtime
+- **Runtime**: .NET 10 Desktop Runtime (x64) must be installed; building from source needs the .NET 10 SDK.
 - **Dependencies**: Magick.NET (based on ImageMagick) -- already included in zip file
 - **FFMPEG**: For features using FFMPEG functionality, the system must have FFMPEG installed and set in the OS system environment variable **PATH**, otherwise it cannot be called. You can directly install using PowerShell 7 command: `winget install ffmpeg`.
 - **gifsicle.exe external program**: `gifsicle.exe` now ships bundled with the app (next to the executable), so no install is required. If the bundled copy is missing, the OS **PATH** copy is used as a fallback.
@@ -320,10 +320,10 @@ Additional FFmpeg behaviour can also be tuned via `App.config`:
   [OriginalFileName]_Part4.gif
   [OriginalFileName]_Part5.gif
   ```
-Single files must not exceed 5MB, otherwise they cannot be uploaded to Steam. If a single file exceeds 5MB, you can adjust the source GIF or use other tools like EZGif to individually adjust that split file, but remember to modify the file tail byte at the end.
+Single files must not exceed 5MB, otherwise they cannot be uploaded to Steam. If one does, enable auto-fit in the gifsicle panel (with a target size) or adjust the source GIF. If you adjust a split file with another tool such as EZGif, remember to change its tail byte again at the end.
 
 ### Merging 2–5 GIFs
-A basic merging function that keeps the original width. It builds a shared palette (with an optional faster mode) and warns when FPS differs noticeably between sources.
+Keeps the original widths and builds one shared palette for the whole result. Every source plays at its own speed and the result is as long as the shortest animation; still images are held.
 
 ### Merging five GIFs into one 766px GIF
 Resizes each GIF to ~153px, synchronizes duration, merges to a 766px preview GIF, and splits the result back into five showcase-ready slices in the source folder.
@@ -350,13 +350,13 @@ Both options can run gifsicle optimization when the main window checkbox is enab
 | Part | X range |
 |------|---------|
 | Part 1 | 0 – 149 |
-| Part 2 | 153 – 303 |
-| Part 3 | 307 – 457 |
-| Part 4 | 461 – 611 |
-| Part 5 | 615 – end |
+| Part 2 | 154 – 303 |
+| Part 3 | 308 – 457 |
+| Part 4 | 462 – 611 |
+| Part 5 | 616 – 765 |
 
 ## Slice Ranges – **774px**
-**150px** each with a **6px** gap
+**150px** (Part 1) or **151px** (the others) with a **5px** gap
 
 | Part | X range |
 |------|---------|
@@ -364,7 +364,7 @@ Both options can run gifsicle optimization when the main window checkbox is enab
 | Part 2 | 155 – 305 |
 | Part 3 | 311 – 461 |
 | Part 4 | 467 – 617 |
-| Part 5 | 623 – end |
+| Part 5 | 623 – 773 |
 
 ---
 
@@ -438,14 +438,14 @@ SteamGifCropper は **Steam ワークショップ個人ショーケース** 用�
 ## 機能
 
 - **GIF の幅を確認** – ソース GIF の幅は **766px**（推奨）または **774px** に対応。
-- **自動分割** – 設定済みの範囲に基づき 5 つに分割し、各パートの下に **100px** の透明領域を追加してもフレーム遅延を維持します。
-- **透過と高さの調整** – 追加領域に同じ透明色を適用し、高さのバイト情報を復元します。
+- **自動分割** – Steam ショーケースの範囲に基づき 5 つに分割。フレーム遅延と表示の高さを維持し、Steam に必要な末尾バイトも自動で適用します。
+- **Steam 用ファイルの読み込み** – 末尾バイトを変更済み（`0x21`）のパーツも、そのまま各機能の入力に使えます。元ファイルは変更しません。
 - **幅 766px にリサイズ** – 進捗表示付きで GIF を 766px にリサイズ。
 - **末尾バイト切替ツール** – 複数の GIF の末尾バイトを `0x3B`/`0x21` に一括で切り替え。
-- **5 個の GIF を統合して再分割** – 入力を約 153px に縮小し、長さを同期して共通パレットを作成。766px のプレビュー GIF を作成した後、ショーケース向けの 5 ファイルに再分割します。
-- **2～5 個の GIF を横方向に結合** – リサイズせずに横並びで合成し、共通パレットの選択や FPS 差異の警告を行います。
+- **5 個の GIF を統合して再分割** – 入力を約 153px に縮小し、長さを同期して共通パレットを作成。766px のプレビュー GIF を作成した後、ショーケース向けの 5 ファイルに再分割します。同名の結合ファイルがある場合は番号を付け、上書きしません。
+- **2～5 個の GIF を横方向に結合** – リサイズせず、共通パレットで横並びに合成。FPS が異なる GIF もそれぞれの速度で再生され、全体の長さは最も短いアニメーションに合わせます。
 - **GIF を連結＋トランジション** – 複数 GIF を 1 本にまとめ、FPS・サイズ・パレットを統一しながらトランジションを追加。トランジションは**ダイナミック**（切り替え中も両方のクリップが再生され続けます）：フェード、クロスフェード、スライド、ズーム、アイリス、ワイプ、黒へディップ、ブラーディゾルブ、ディゾルブ、波紋。
-- **逆再生 GIF** – 逆再生バージョンを生成。
+- **逆再生 GIF** – 逆再生バージョンを生成（FFmpeg を優先し、ない場合は ImageMagick を使用）。
 - **MP4 → GIF 変換** – FFmpeg を用いて開始時間と長さを指定した GIF を生成。
 - **GIF の重ね合わせ** – 1 つの GIF を別の GIF の上に重ねて合成。
 - **スクロールアニメーション** – 静止画または既存の GIF を対象に、方向・ステップ幅・ループ数・自動計算の周期を設定してスクロール GIF を作成。
@@ -458,8 +458,8 @@ SteamGifCropper は **Steam ワークショップ個人ショーケース** 用�
 - **水の注入＋気泡** – 指定方向から水位が上昇して画面を満たし、水面下では屈折し、上昇する多層のレンズ気泡を通して見えます。気泡の大きさ・層数・**気泡の色**を調整可能。
   > これらのクリエイティブ効果は**単一の 766px 全幅 GIF（自動分割なし）**を出力するため連結に便利です。5 分割する際はメイン画面の「GIF を分割」を使用します。
 - **A→B モーフトランジション** – 画像／GIF の A を B へモーフィング。複数のスタイル（雨滴で出現、タイル反転、スポットライト、ジグソー、ブロック落下、水の注入）に対応し、「先行再生 A → モーフ → 残りの B」のタイムラインで、同じく単一の 766px GIF を出力します。
-- **GIF のリサイズとフレームレート変更** – FFmpeg（利用可能な場合）で幅・高さ・FPS を調整し、アスペクト比ロックも可能。
-- **gifsicle サポート** – `gifsicle.exe` を呼び出してパレット最適化やロッシー圧縮、ディザ設定を実行。
+- **GIF のリサイズとフレームレート変更** – 再生速度を保ったまま幅・高さ・FPS を調整。アスペクト比の固定と途中キャンセルが可能（FFmpeg を優先し、ない場合は ImageMagick を使用）。
+- **gifsicle サポート** – `gifsicle.exe` を呼び出してパレット最適化やロッシー圧縮、ディザ設定を実行。目標サイズ（Steam の 5 MB 上限など）への自動圧縮も可能。
 - **リソース制限に対応** – Magick.NET のメモリ／ディスク制限を尊重し、システムリソースの枯渇を防止。
 - **多言語 & テーマ対応** – 繁體中文・English・日本語の UI と、Windows のライト／ダーク テーマに対応。
 
@@ -468,7 +468,7 @@ SteamGifCropper は **Steam ワークショップ個人ショーケース** 用�
 ## 動作環境
 
 - **オペレーティングシステム**: Windows 10 1809（ビルド 17763）以降
-- **ランタイム**: .NET 10 runtime
+- **ランタイム**: .NET 10 Desktop Runtime (x64) のインストールが必要です。ソースからビルドする場合は .NET 10 SDK が必要です。
 - **依存ライブラリ**: Magick.NET（ImageMagick ベース）-- zip ファイルに既に含まれています
 - **FFMPEG**: FFMPEG 機能を使用する部分では、システムに FFMPEG がインストールされ、OS システム環境変数 **PATH** に設定されている必要があります。そうでないと呼び出すことができません。PowerShell 7 で直接コマンドを使用してインストールできます: `winget install ffmpeg`。
 - **gifsicle.exe 外部プログラム**: `gifsicle.exe` はアプリに同梱されるようになりました（実行ファイルの隣）。インストールは不要です。同梱ファイルが見つからない場合は、OS システム環境変数 **PATH** のコピーがフォールバックとして使用されます。
@@ -511,10 +511,10 @@ SteamGifCropper.exe --memory-limit=2048 --disk-limit=8192
   [元のファイル名]_Part4.gif
   [元のファイル名]_Part5.gif
   ```
-単一ファイルは 5MB を超えてはいけません。そうでないと Steam にアップロードできません。単一ファイルが 5MB を超える場合は、ソース GIF を調整するか、EZGif などの他のツールを使用してその分割ファイルを個別に調整できますが、最後にファイルの末尾バイトを変更することを忘れないでください。
+単一ファイルは 5MB を超えてはいけません。超えると Steam にアップロードできません。その場合は gifsicle パネルの自動圧縮（目標サイズ指定）を有効にするか、ソース GIF を調整してください。EZGif などの他のツールで分割ファイルを調整した場合は、最後に末尾バイトを再度変更することを忘れないでください。
 
 ### 2～5 個の GIF を結合
-元の幅のまま横方向に結合し、共通パレットの生成（高速モードあり）や FPS 差異の警告を行います。
+元の幅のまま横方向に結合し、全体で 1 つの共通パレットを作成します。各 GIF はそれぞれの速度で再生され、全体の長さは最も短いアニメーションに合わせます。静止画は最後まで表示されます。
 
 ### 5 個の GIF を 1 つの 766px GIF に結合
 約 153px に縮小して同期・結合し、766px のプレビュー GIF を生成した後、再び 5 つのパーツに分割します。
@@ -541,13 +541,13 @@ SteamGifCropper.exe --memory-limit=2048 --disk-limit=8192
 | 部分 | X 範囲 |
 |------|---------|
 | Part 1 | 0 – 149 |
-| Part 2 | 153 – 303 |
-| Part 3 | 307 – 457 |
-| Part 4 | 461 – 611 |
-| Part 5 | 615 – 末尾 |
+| Part 2 | 154 – 303 |
+| Part 3 | 308 – 457 |
+| Part 4 | 462 – 611 |
+| Part 5 | 616 – 765 |
 
 ## 分割範囲 – **774px**
-**150px** 幅、**6px** の隙間
+**150px** 幅（Part 1）または **151px** 幅（その他）、**5px** の隙間
 
 | 部分 | X 範囲 |
 |------|---------|
@@ -555,7 +555,7 @@ SteamGifCropper.exe --memory-limit=2048 --disk-limit=8192
 | Part 2 | 155 – 305 |
 | Part 3 | 311 – 461 |
 | Part 4 | 467 – 617 |
-| Part 5 | 623 – 末尾 |
+| Part 5 | 623 – 773 |
 
 ---
 

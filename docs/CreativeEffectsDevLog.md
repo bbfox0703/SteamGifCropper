@@ -3,7 +3,7 @@
 本檔記錄創意 GIF 效果的**實作細節**（檔案清單、commit、語意、踩雷筆記），供後續 session 接手。
 功能的**點子與完成狀態（roadmap）**請見 [CreativeFeatureIdeas.md](CreativeFeatureIdeas.md)。
 
-這些「766px 單輸出、可串接」效果（格網馬賽克、拉霸、流沙、水波紋）的共同精神：把 Steam 展示櫃那 5 個並排槽位當成一整塊寬螢幕來玩，輸出單一 766px 全寬 GIF（不分割），最後再用主頁「切割 GIF」切成 5 份（切割時才加 100px 延伸 + 檔尾 0x21）。
+這些「766px 單輸出、可串接」效果（格網馬賽克、拉霸、流沙、水波紋）的共同精神：把 Steam 展示櫃那 5 個並排槽位當成一整塊寬螢幕來玩，輸出單一 766px 全寬 GIF（不分割），最後再用主頁「切割 GIF」切成 5 份（切割時才套用 Steam 檔尾 0x21）。
 
 > **基本不變式（所有特效／轉換共通）：不截斷來源影片。** 進行任何特效或轉換後，**剩下尚未播放完的 GIF 影片片段一定要繼續播到結束**。這是所有特效／轉換都必須遵守的基本條件，詳見下方「實作要點 / 踩雷紀錄」第 9 點。
 
@@ -19,14 +19,14 @@
 - **透明格線**透出個人檔案背景、與 Steam 間隙完全融合；**實心色格線**像窗櫺/像素牆（但不會跟間隙同色）。
 - **檔案**：`src/Core/GridMosaicSettings.cs`、`GridMosaicGeometry.cs`（純函式，可單測）、`GridMosaicRenderer.cs`（Magick 繪製，像素寫入）、`src/Dialogs/GridMosaicDialog.cs`、`GifProcessor.GridMosaic()` 入口、`SplitGif` 多一個選用 `GridMosaicSettings grid = null` 參數、`FlatProgressBar`、三語 resx、`SteamGifCropper.Tests/GridMosaicTests.cs`。
 - **Commits**：`fe2548a`（feature）、`f730b0a`（XC policy 修正）、`a69d096`（進度條修正）。
-- **後續（不分割化）**：原本走 `SplitGif` 直接輸出 5 份；後來改為**只輸出單一 766px 全寬 GIF（不分割）**，方便與其他效果串接（拉霸→格網→…），最後再用主頁「切割 GIF」切成 5 份（切割時才加 100px 延伸 + 檔尾 0x21）。`GifProcessor.GridMosaic()` 改呼叫新的 `ApplyGridMosaic()`（逐 frame 在各槽 x 位置疊格線，gap 不畫），不再走 `SplitGif`。按鈕改名「766px 分割用格網馬賽克」。
+- **後續（不分割化）**：原本走 `SplitGif` 直接輸出 5 份；後來改為**只輸出單一 766px 全寬 GIF（不分割）**，方便與其他效果串接（拉霸→格網→…），最後再用主頁「切割 GIF」切成 5 份（切割時才套用 Steam 檔尾 0x21）。`GifProcessor.GridMosaic()` 改呼叫新的 `ApplyGridMosaic()`（逐 frame 在各槽 x 位置疊格線，gap 不畫），不再走 `SplitGif`。按鈕改名「766px 分割用格網馬賽克」。
 
 ### 拉霸 / 777 五轉輪（Slot Machine，B 段）
 把 766px 圖片／GIF 做成 5 槽位拉霸：每個 Steam 欄＝一個垂直轉輪，wrap-scroll 自己那一欄的內容，套用 ease-out cubic 由快到慢、各自隨機停止，最後鎖定成原圖。**輸出單一 766px 全寬 GIF（不分割）**，方便串接；要切成 5 份時用主頁「切割 GIF」。
 
 - **兩個變體**：靜態圖（鎖定後 hold 數秒）、動態 GIF。
 - **GIF 播放方式（可選）**：`旋轉時同步播放`（預設，輸出總長＝GIF 長度，轉動時 GIF 已照常播放、轉輪在 live frame 上捲動，鎖定後續播剩餘段）或 `先轉再播放`（轉動時定格第一幀、鎖定後再播整圈 GIF）。
-- **前置**：非 766/774 寬會自動 `Resize(766,0)`。**不自動分割**（見上）；可選 gifsicle 套用在整個 766px 檔（門檻仍有效）。後續用主頁「切割 GIF」切成 5 份時才加 100px 延伸 + 檔尾 0x21（在 gifsicle 之後）。
+- **前置**：非 766/774 寬會自動 `Resize(766,0)`。**不自動分割**（見上）；可選 gifsicle 套用在整個 766px 檔（門檻仍有效）。後續用主頁「切割 GIF」切成 5 份時才套用 Steam 檔尾 0x21（在 gifsicle 之後）。
 - **轉輪內容**：選定為「該欄自己的內容上下捲動」（最穩、任何寬度適用），非 5 欄輪播。
 - **隨機化（取代固定 stagger）**：每輪的停止秒數＝旋轉時間 ± 波動%（預設 ±20%、上限 30%）、旋轉圈數＝設定值 ± 波動%（預設 ±25%、上限 50%），用 `System.Random` 計算 → 哪輪先停、哪輪轉最久都隨機，不再有「轉輪錯開」設定。
 - **減速 + 回彈**：ease-out cubic 由快而慢（非急停）；停止後有 overshoot 阻尼擺動（`Bounce` 秒數，預設 0.5s）模擬實體拉霸彈跳。固定式減速，未做減速時點/幅度的設定。
@@ -83,13 +83,13 @@
 - **修正（兩條合併路徑）**：`MergeMultipleGifs`（合併 2–5 為一）與 `MergeGifsHorizontally`（合併並切 5 份）改為**先把所有 frame 合成進 collection，再對整個 collection 跑一次 `Quantize(256, FloydSteinberg)`**——對「實際輸出像素、跨所有 frame」算單一最佳調色盤並套用。這就是 `OverlayGif`（`resultCollection.Quantize()`）一直在用、且本就正確的做法。修正後同 frame 顏色還原（red hair / red sweater / green trees 都回來）。
 - **為何不沿用「frame 0 聯集調色盤 + Remap」**：實測 frame 0 聯集只涵蓋約 99 色，無法代表 389-frame 動畫的色域；改對整個合併 collection `Quantize` 才會採樣所有 frame，是最穩、最簡、與 overlay 一致的做法。
 - **對話框「調色盤來源」已移除**：`Quantize` 對整體算最佳調色盤、不偏任何來源，故「調色盤來源」下拉已無作用。已從 `MergeGifsDialog` 與 `MergeFiveGifsDialog` 兩個對話框移除該下拉與相關屬性/方法、`MergeMultipleGifs`/`MergeAndSplitFiveGifs`/`MergeGifsHorizontally` 移除對應參數、清掉 resx `MergeDialog_PaletteSource`/`MergeDialog_GifNumberFormat`。`BuildSharedPalette`（含 `primaryGifIndex`）僅保留給串接（concatenate）路徑使用。
-- **串接（concatenate）未動**：`ApplyUnifiedPalette` 對每個來源各自 `Quantize`（各自獨立 256 色調色盤）。串接是**循序播放**、每段可保留各自的 local color table，本就不需要、也不該硬套單一共通調色盤（硬套反而會降低各段保真度），故維持原樣。`BuildUnifiedPalette` 的結果一直未被套用（休眠死碼，與出貨版一致，未在本次更動）。
+- **串接（concatenate）**：後來也改為對整個結果量化一次（見文末「全面 review 修正」）；`BuildSharedPalette` / `BuildUnifiedPalette` / `ApplyUnifiedPalette` 已刪除。
 - **疊加（overlay）未動**：`OverlayGif` 走 `resultCollection.Quantize()` 本就正確。
 
 ### 合併 2–5 GIF：來源檔尾 0x21 自動處理
 - **背景**：Steam-ready 的切割檔檔尾是 `0x21`（非標準 `0x3B`），ImageMagick 讀取會 fail。
-- **流程**（`MergeMultipleGifs`）：載入前先 `FlipSteamTailToStandard`（0x21→0x3B、記住動到哪些檔，寫入失敗會先把已翻的回滾再拋例外）；`finally` 一律 `RestoreSteamTail`（0x3B→0x21）還原來源。
-- **錯誤處理**：翻轉寫入失敗 → 跳 `MergeDialog_TailByteFlipError` 後結束；合併中途 exception → 跳 `MergeDialog_TailFilesModifiedOnError`（列出動到的檔，皆已還原）；還原失敗 → 跳 `MergeDialog_TailRestoreWarning`（列出仍為 0x3B 的檔）。三語 resx + `Resources.Designer.cs`。
+- **流程**：載入器 `GifProcessor.LoadCoalesced` / `LoadCoalesceWithProgress` 在**記憶體中**把 0x21 換回 0x3B 再解碼，所有功能都適用，**永遠不改動來源檔**。（早期作法是改寫來源檔再還原，已移除。）
+- **寫檔尾**：`ReplaceLastByte` 只就地改寫最後一個位元組，不重寫整個檔案。
 
 ---
 
@@ -100,12 +100,12 @@
    - `new MagickImage(color, w, h)` 內部走 `xc:` pseudo-coder（已允許）。**向量 `Drawables` 繪製也會經過 XC** —— 本專案測試行程「不」套用此政策，所以用到 XC 的程式碼在測試會過、在 app 卻可能炸；新功能若用 Drawables 要記得這點，或改用像素寫入（見 `GridMosaicRenderer`）。
    - **`PNG32`**（與 `PNG` 同一解析器、強制 8-bit RGBA）已加入白名單：水波紋落點 picker 把 frame 0 `Write(ms, MagickFormat.Png32)` 產生預覽 bitmap，否則會擲 `not authorized ... 'PNG32'`。**注意 coder 名稱要逐一列**——`Png32` 不被 `PNG` 涵蓋。
 2. **新 dialog 樣式**：鏡射 `ScrollStaticImageDialog`（inline `InitializeComponent`、無 `.Designer.cs`、`namespace GifProcessorApp : Form`、含 `UpdateUIText()` + `ApplyTheme()` + 複製 `ApplyDark/LightThemeToControls`）。流程：dialog 開在 `GifProcessor.<Op>()` 裡，`ShowDialog()==OK` 後讀公開屬性再呼叫處理方法。
-3. **單元測試**：測試專案用 **stub**（`GifProcessor.Stub.cs`），並非編譯真正的 `GifProcessor.cs`，而是逐檔 `<Compile Include>` 連結無重依賴的小檔。要單測新邏輯，**把純函式抽到無依賴的獨立檔**（如 `GridMosaicGeometry.cs`），並在 `SteamGifCropper.Tests.csproj` 加一行 `<Compile Include>` 連結它。
+3. **測試**：測試專案直接參考主專案（`InternalsVisibleTo`），跑的是**真正的引擎與主視窗**，不再有 stub。`UiTestHost` 在 STA 執行緒上建立真實的 `GifToolMainForm`（不顯示）並攔截訊息框；`GifTestHelper` 產生小型 GIF。數學仍請抽成純函式獨立檔（如 `GridMosaicGeometry.cs`），方便單測；不需再改測試 csproj。
 4. **進度條**：一律用 `FlatProgressBar`（`src/Forms/FlatProgressBar.cs`），別用原生 `ProgressBar`（深色主題下填滿邊緣會有黑線/動畫殘影）。全 app 只有主視窗一條 `pBarTaskStatus`，進度都呼叫 `GifProcessor.SetProgressBar(...)`。
 5. **Steam 切割座標**：`Ranges766`/`Ranges774` + `GetCropRanges()` 在 `GifProcessor.cs`，`SplitGif()` 在 `GifProcessor.Split.cs`；新「切成 5 份」類功能直接重用。
 6. **在地化**：新字串要同時加到 `Properties/Resources.resx`、`Resources.zh-TW.resx`、`Resources.ja.resx`，並在 `Resources.Designer.cs` 補強型別屬性才能編譯。
-7. **建置 / 測試**：`dotnet build SteamGifCropper.sln`；測試用 `dotnet build` 後直接跑 `SteamGifCropper.Tests/bin/Debug/net10.0-windows/SteamGifCropper.Tests.exe`（`-class <Name>` 過濾）。`dotnet test` 在 .NET 10 SDK 不支援。
-8. **合併共通調色盤**：要把多個不同調色盤的 GIF 併到單一 256 色而不失真，**先把所有 frame 合成進一個 `MagickImageCollection`，再對整個 collection 跑一次 `Quantize(256, FloydSteinberg)`**（採樣所有 frame 的實際輸出像素 → 單一最佳共通調色盤）。這是 overlay 一直在用的做法。**別自己用單一 frame／單一裁切去建調色盤再 `Remap`**（舊 `BuildSharedPalette` bug，整張只剩約 20 色、嚴重退色）。串接是循序播放、每段保留各自調色盤即可，不需共通調色盤。
+7. **建置 / 測試**：`dotnet build SteamGifCropper.sln`；測試直接跑 `SteamGifCropper.Tests/bin/Debug/net10.0-windows10.0.17763.0/SteamGifCropper.Tests.exe`（`-class SteamGifCropper.Tests.<Name>` 過濾）。`dotnet test` 在 .NET 10 SDK 不支援。
+8. **合併共通調色盤**：要把多個不同調色盤的 GIF 併到單一 256 色而不失真，**先把所有 frame 合成進一個 `MagickImageCollection`，再對整個 collection 跑一次 `Quantize(256, FloydSteinberg)`**（用共用的 `QuantizeToSharedPalette`；`ColorSpace` 必須是 **`sRGB`**——ImageMagick 的 `RGB` 是線性 RGB，會讓整張變暗）（採樣所有 frame 的實際輸出像素 → 單一最佳共通調色盤）。這是 overlay 一直在用的做法。**別自己用單一 frame／單一裁切去建調色盤再 `Remap`**（舊 `BuildSharedPalette` bug，整張只剩約 20 色、嚴重退色）。串接同樣對整個結果量化一次；選「參考調色盤」時才 `Remap` 到從參考片段取樣的調色盤。
 9. **不截斷來源影片（基本不變式，所有特效／轉換必守）**：任何特效或轉換都**不得把來源影片砍短**；效果／轉換窗結束後，**尚未播放的片段必須播完**。各模式怎麼展現這條：
    - ripple / wind / quicksand / rain「同步播放」＝效果只混在 `[start, start+duration)` 窗內的 live 幀、窗外與其後照播原片（**輸出長度＝GIF 全長**）。
    - 「定格再播」＝效果做完後，再從頭播**完整**的 GIF（輸出＝效果秒數＋GIF 全長）。
@@ -219,12 +219,12 @@
 
 兩個 clip 的轉場，採**全新時間模型**（與既有 concat 的 overlap 模型不同，故獨立 dialog + 單顆按鈕，使用者已同意「另開 topic」）：A 先播 `PreRoll` 秒 → A 在 `Morph` 秒內轉成 B（**轉換結束時 A 已全透明消失、剩餘 A 不播**）→ 播 B 剩餘片段到結束。
 
-- **時間軸恆等式**：`total = PreRoll + Morph + (Bdur − Morph) = PreRoll + Bdur`（當 `Morph ≤ Bdur`；否則 `Morph` 夾到 `Bdur`、無剩餘 B）。例 A=10s/B=11s/PreRoll=4/Morph=6 → 4+6+5 = **15s**。純函式 `MorphTimeline.ClampMorph/TotalSeconds`（在 `MorphSettings.cs`）可單測。
+- **時間軸恆等式**：`total = PreRoll + Morph + (Bdur − Morph) = PreRoll + Bdur`（當 `Morph ≤ Bdur`；否則 `Morph` 夾到 `Bdur`、無剩餘 B）。例 A=10s/B=11s/PreRoll=4/Morph=6 → 4+6+5 = **15s**。整條時間軸由純函式 `MorphTimeline.Build`（在 `MorphSettings.cs`）以整數百分秒規劃，可單測。
 - **兩風格**（同一 dialog 的 `cmbStyle` 切換兩組控制項，比照 wind 的 Normal/Nuclear）：
   - **雨滴暈染**（`RaindropRevealField`/`RaindropRevealRenderer`）：種子化雨滴（birth∈[0,0.85)、隨機位置、`MaxR=SpreadRadius×(1±SizeVar%)`）；`Coverage(x,y,t)∈[0,1]`＝各 born 雨滴 `SmoothStep(age)` 成長的 **soft disc union**（soft edge 即「暈開」羽化），疊上 `GlobalFloor(t)`（最後 15% ramp→1，**保證 t=1 全為 B**），對固定像素**單調遞增**。Renderer 逐像素 cross-dissolve `out = A·(1−cov) + B·cov`（`Parallel.For`、RGBA byte[]）。
   - **翻轉拼圖**（`TileFlipGeometry`/`TileFlipRenderer`）：`ComputeGrid(w,h,divisions)`＝cols=divisions、**rows 自動算成近正方格**；`CellPhase(index,t,seed,flipFraction=0.35)` 用種子 scatter 錯開每格起翻時間（t=1 時全部=1 → 全翻成 B）；`CellScale(phase)=|1−2·phase|`（phase 0.5 時壓成邊緣 sliver）；`CellShowsB(phase)=phase≥0.5`；`CellAxis`（Up/Down 垂直壓、Left/Right 水平壓、Random 種子選軸）。Renderer 逐格 `Crop→ResetPage→Resize(IgnoreAspectRatio 壓扁)→置中 Composite`。
-- **引擎**（`GifProcessor.Morph.cs`）：載入 A/B `Coalesce`；target = A 尺寸（KeepOriginalSize）或 fit 766px 寬；B 各幀以 `FitToCanvas`（保留 aspect、置中、**沿用來源 delay/ticks**）對齊 target，使 morph 能逐像素混合；用 `FrameStartSeconds` 累積秒數 + `GifEffectWindow.NearestFrameIndex` 在 morph 窗內依時間取 A/B 幀（`tA=PreRoll+k/fps` 超過 A 尾自動**凍結最後幀**、`tB=k/fps`）；三段組裝（pre-roll A 原生時序 → N=`round(Morph×fps)` 個 morph 幀 @ delay=`round(100/fps)` → 剩餘 B 原生時序）。
-- **設定**（`MorphSettings.cs`）：`Style`、`PreRollSeconds`、`MorphSeconds`、`Fps`、`KeepOriginalSize`、`Seed`；雨滴組 `RainIntensity/DropSizeVariationPct/SpreadRadius/SoftEdge`（`SpreadVariationPct` 保留未用）；翻轉組 `Divisions/FlipDirection`。
+- **引擎**（`GifProcessor.Morph.cs`）：載入 A/B `Coalesce`；target = A 尺寸（KeepOriginalSize）或 fit 766px 寬；B 各幀以 `FitToCanvas`（保留 aspect、置中、**沿用來源 delay/ticks**）對齊 target，使 morph 能逐像素混合；用 `FrameStartSeconds` 累積秒數 + `GifEffectWindow.NearestFrameIndex` 在 morph 窗內依時間取 A/B 幀（`tA=PreRoll+k/fps` 超過 A 尾自動**凍結最後幀**、`tB=k/fps`）；三段組裝（pre-roll A 原生時序 → N=`round(Morph×fps)` 個 morph 幀 @ `GifTiming.FrameDelayCs` → 剩餘 B 原生時序）。
+- **設定**（`MorphSettings.cs`）：`Style`、`PreRollSeconds`、`MorphSeconds`、`Fps`、`KeepOriginalSize`、`Seed`；雨滴組 `RainIntensity/DropSizeVariationPct/SpreadRadius/SoftEdge`；翻轉組 `Divisions/FlipDirection`。
 - **檔案**：`src/Core/MorphSettings.cs`(含 `MorphTimeline`)/`RaindropRevealField.cs`/`RaindropRevealRenderer.cs`/`TileFlipGeometry.cs`/`TileFlipRenderer.cs`/`GifProcessor.Morph.cs`、`src/Dialogs/MorphTransitionDialog.cs`（A/B 兩個輸入 + 輸出、`cmbStyle` 切換 `_raindropControls`/`_tileControls`）、主視窗 `btnMorphTransition`（單顆、整寬）、`RaindropRevealFieldTests`(3)/`TileFlipGeometryTests`(8)/`MorphTimelineTests`(5)。
 
 #### 主視窗版面（rain + morph 一起）
@@ -300,6 +300,23 @@
 1. **滿水後整個特效淡出**：新增 `FadeOutSeconds`（主UI，預設 0.5）。`EffectAlpha(te,full,fade)`＝滿水前/當下＝1、滿後 `fade` 秒內 1→0、之後 0；renderer 收尾把整張往 `aboveSrc`（原樣）blend → 折射＋泡泡一起消失。engine 在 `fill<=0 || alpha<=0` 時直接 clone（純原片）。morph 不淡出（`effectAlpha` 預設 1）。
 2. **泡泡不再被水面硬切**：改「永不抵達水面、接近時淡出」——每顆算 `distToSurface`，在抵達前一個 band 內 `surfaceFade` 1→0（`distToSurface<=r` 即為 0），故畫到時早已淡掉、不會出現被水平線切掉的半圓。renderer 的 lens 也依泡泡可見度 blend 回 pass1（淡的泡泡不會還在全力扭曲）。
 3. **泡泡更像潛水吐氣**：升速大幅放慢（`riseSpeed≈0.12·(0.55+0.9·depth)` canvas/sec）、**左右漂動**加大（兩條慢正弦）、**水壓膨脹**（接近水面半徑×(1+0.45·rise)）。
-4. **泡泡數自動**：移除使用者設定，`AutoBubbleCount(w,h)=clamp(w·h/16000, 4, 20)`（不多、悠閒）。主UI dialog 的「泡泡數」改成「淡出（秒）」；morph 水組移除泡泡數欄。`WaterDialog_BubbleCount` resx 鍵留著未用（無害）。
+4. **泡泡數自動**：移除使用者設定，`AutoBubbleCount(w,h)=clamp(w·h/16000, 4, 20)`（不多、悠閒）。主UI dialog 的「泡泡數」改成「淡出（秒）」；morph 水組移除泡泡數欄。
 5. **可選泡泡顏色**：`WaterParams` 加 `BubbleR/G/B`，renderer 的 `BlendWhite`→`BlendColor(...,cr,cg,cb)` 把亮邊 rim＋specular highlight（原寫死白）改用該色（lens 折射內容不變）。預設白＝行為不變，**由兩個 builder 設定**（`WaterSettings.ToParams`／`MorphSettings.ToWaterParams`，皆預設 255）——struct 預設 0,0,0 是黑，務必在 builder 設值。**Gotcha**：buffer 是 `"RGBA"`（idx=R, idx+1=G, idx+2=B），`BlendColor` 要對應，別寫成 BGR。兩 dialog 各加 `ColorDialog`＋`Panel` 色票（Panel 不在 theme 切換內 → 不被深色主題蓋掉），比照 jigsaw 色票。resx 鍵 `WaterDialog_BubbleColor`（三語＋Designer）。測試：`WaterFieldTests` 加 `MorphSettings.ToWaterParams` 顏色傳遞＋預設白兩例。
 6. **時間窗陷阱修正（實機回報：起始設 15.5s 完全沒效果）**：(a) **water**——`Full ≤ Start`（如 Start 調到 15.5 但 Full 留預設 4.0）時，`EffectAlpha` 以過期的 Full 起算淡出 → 水還沒開始就已淡完、全程隱形。修正：`WaterField.EffectiveFull(start,full)=max(start,full)`，兩個 builder（play-along/frozen）改用之；frozen 的 fill phase 同步延伸 `duration=max(duration, effFull)`；`WaterDialog` OK 時驗證 Full > Start（resx 鍵 `WaterDialog_FullAfterStart` 三語＋Designer）。(b) **ripple**——play-along 的混合閘門 `t < DurationSeconds`（預設 4s）會把落在窗外的水滴（如 15.5s）整顆吞掉。修正：`RippleField.EffectiveDuration(duration,drops,m)=max(duration, TotalSeconds(...))` 自動延伸到「最晚水滴＋壽命」；play-along/frozen/`RunRipple` 的 outFrames 估算三處一致使用（TimeDamping=0 的無限壽命不延伸、仍由 duration 封頂）。**audit**：wind/rain/slot/quicksand 用共用 `GifEffectWindow.Clamp`（start 會滑回 clip 內）無此問題；morph 用相對時長（pre-roll/morph）無絕對起始陷阱；grid mosaic 無時間窗。測試：`RippleFieldTests.EffectiveDuration_ExtendsToCoverLateDrops`、`WaterFieldTests.EffectiveFull_ClampsFullToStart`。
+
+---
+
+## 全面 review 修正（新效果請沿用這些共用元件）
+
+全專案 review 後，效果引擎的共用部分重新整理；上面各節描述的語意不變，但下列作法已取代原本的實作：
+
+- **載入**（`LoadCoalesceWithProgress`）：接受 Steam 檔尾、每幀一律有 alpha、CMYK → sRGB、套用 EXIF 方向、延遲統一成 1/100 秒（0 → 10，與瀏覽器相同）。引擎可直接把 `AnimationDelay` 當百分秒用。
+- **時間**（`GifTiming.cs`，純函式）：合成幀的延遲用 `FrameDelayCs(i, fps)` 累積進位，**不要用固定的 `round(100/fps)`**（30 fps 會變 33.3 → 播放變快）。GIF 最快是 2 cs，所以 fps 上限 **50**。
+- **建幀**（`GifProcessor.EffectFrames.cs`）：`BuildPlayAlong` / `BuildEffectThenPlay` / `BuildFrames` 統一處理延遲、dispose、無限循環、進度，以及中途失敗時的釋放。
+- **像素**（`RgbaPixels.cs`）：雙線性取樣、溶解、疊色都以 alpha 加權；各 renderer 不再各自複製一份。
+- **透明**：在不透明的幀上挖洞前必須有 alpha（`Alpha(AlphaAction.Set)`），否則 `DstOut` 會畫成黑色。整塊覆蓋用 `CompositeOperator.Copy`，不要用 `Over`（會透出底下的舊像素）。
+- **方向修正**：拉霸的「由上向下」與標籤一致；風把畫面往下風處彎。
+- **morph**：B 是靜態圖時停留「轉換秒數 + 1 秒」；A 較短或是靜態圖時停在最後一幀補滿 pre-roll；跨越階段邊界的幀會被切開，而不是丟掉。
+- **記憶體警告**：拉霸、串接、捲動與合併也會在超過門檻時先詢問。
+- **灌水方向標籤**：`WaterDirection` 的 Up/Down/Left/Right 語意不變，介面改標「由下／由上／由左／由右」（水從哪一側進來）。
+- **縮小轉場（ZoomOut）**：由下一段從 2 倍縮回 1 倍；原本是上一段在第一幀突然變成 2 倍。
