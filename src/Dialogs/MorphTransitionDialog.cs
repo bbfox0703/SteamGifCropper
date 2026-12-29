@@ -430,12 +430,12 @@ namespace GifProcessorApp
             if (string.IsNullOrWhiteSpace(txtInputA.Text) || !File.Exists(txtInputA.Text) ||
                 string.IsNullOrWhiteSpace(txtInputB.Text) || !File.Exists(txtInputB.Text))
             {
-                MessageBox.Show(this, Resources.ScrollDialog_InputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.ScrollDialog_InputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (string.IsNullOrWhiteSpace(txtOutput.Text))
             {
-                MessageBox.Show(this, Resources.ScrollDialog_OutputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.ScrollDialog_OutputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (!DialogHelpers.ConfirmOutput(this, txtOutput, txtInputA.Text, txtInputB.Text)) return;

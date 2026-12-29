@@ -142,13 +142,13 @@ namespace GifProcessorApp
         {
             if (string.IsNullOrWhiteSpace(txtInputPath.Text) || !File.Exists(txtInputPath.Text))
             {
-                MessageBox.Show(this, Resources.GridDialog_InputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.GridDialog_InputRequired, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             if (_canvasWidth != 0 && _canvasWidth != 766 && _canvasWidth != 774)
             {
-                MessageBox.Show(this, string.Format(Resources.GridDialog_DetectedInvalid, _canvasWidth), Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, string.Format(Resources.GridDialog_DetectedInvalid, _canvasWidth), Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -159,7 +159,7 @@ namespace GifProcessorApp
             if ((columns - 1) * lineWidth >= MinSlotWidth ||
                 (_canvasHeight > 0 && (rows - 1) * lineWidth >= _canvasHeight))
             {
-                MessageBox.Show(this, Resources.GridDialog_LineTooWide, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                WindowsThemeManager.ShowThemeAwareMessageBox(this, Resources.GridDialog_LineTooWide, Resources.Title_Error, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 

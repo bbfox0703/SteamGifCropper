@@ -82,12 +82,15 @@ public class GifsicleWrapper
         catch (OperationCanceledException)
         {
             TryKill(gifsicleProcess);
-            throw new TimeoutException($"The process did not exit within {ProcessTimeout.TotalSeconds} seconds. Command: {startInfo.FileName} {startInfo.Arguments}");
+            throw new TimeoutException(TimeoutMessage(startInfo));
         }
 
         await Task.WhenAll(outputTask, errorTask);
         return (gifsicleProcess.ExitCode, await outputTask, await errorTask);
     }
+
+    private static string TimeoutMessage(ProcessStartInfo startInfo) =>
+        string.Format(SteamGifCropper.Properties.Resources.Error_ProcessTimeout, Path.GetFileName(startInfo.FileName), ProcessTimeout.TotalSeconds);
 
     private static void TryKill(Process process)
     {
@@ -108,7 +111,7 @@ public class GifsicleWrapper
 
         // Validate paths
         if (!File.Exists(inputPath))
-            throw new FileNotFoundException("Input file does not exist.", inputPath);
+            throw new FileNotFoundException(string.Format(SteamGifCropper.Properties.Resources.Error_FileNotFound, inputPath), inputPath);
 
         if (string.IsNullOrWhiteSpace(outputPath))
             throw new ArgumentException("Output path cannot be null or empty.", nameof(outputPath));
@@ -153,7 +156,7 @@ public class GifsicleWrapper
         if (exitCode != 0)
         {
             string detail = string.IsNullOrWhiteSpace(error) ? output : error;
-            throw new Exception($"Gifsicle failed (exit code {exitCode}): {detail}");
+            throw new Exception(string.Format(SteamGifCropper.Properties.Resources.Error_GifsicleFailed, exitCode, detail));
         }
     }
 
@@ -223,7 +226,7 @@ public class GifsicleWrapper
         }
         if (cts.IsCancellationRequested)
         {
-            throw new TimeoutException($"The process did not exit within {ProcessTimeout.TotalSeconds} seconds.");
+            throw new TimeoutException(TimeoutMessage(startInfo));
         }
 
         byte[] output = await outputTask;
@@ -231,12 +234,12 @@ public class GifsicleWrapper
 
         if (process.ExitCode != 0)
         {
-            throw new Exception($"Gifsicle failed (exit code {process.ExitCode}): {error}");
+            throw new Exception(string.Format(SteamGifCropper.Properties.Resources.Error_GifsicleFailed, process.ExitCode, error));
         }
         if (output.Length == 0)
         {
             // gifsicle reports success for a GIF that ends before its first picture.
-            throw new InvalidDataException("Gifsicle found no pictures in the GIF.");
+            throw new InvalidDataException(SteamGifCropper.Properties.Resources.Error_GifsicleNoPictures);
         }
 
         return output;

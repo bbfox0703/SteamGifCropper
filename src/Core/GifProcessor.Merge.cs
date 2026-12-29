@@ -20,13 +20,13 @@ namespace GifProcessorApp
             }
 
             // Validate source files and destination path
-            SetStatusText(mainForm, "Validate file paths...");
+            SetStatusText(mainForm, Resources.Status_Loading);
             ImageInputValidator.ValidateGifs(gifPaths);
             foreach (string gifPath in gifPaths)
             {
                 if (!File.Exists(gifPath))
                 {
-                    throw new FileNotFoundException($"Source file not found: {Path.GetFileName(gifPath)}");
+                    throw new FileNotFoundException(string.Format(Resources.Error_FileNotFound, Path.GetFileName(gifPath)));
                 }
             }
 
@@ -39,7 +39,7 @@ namespace GifProcessorApp
                 }
                 catch (Exception ex)
                 {
-                    throw new InvalidOperationException($"Cannot create output directory: {ex.Message}");
+                    throw new InvalidOperationException($"{Resources.MergeDialog_CannotCreateDir} {ex.Message}", ex);
                 }
             }
 
@@ -68,7 +68,7 @@ namespace GifProcessorApp
             }
             catch (Exception ex)
             {
-                WindowsThemeManager.ShowThemeAwareMessageBox(mainForm, $"Error merging GIF files: {ex.Message}",
+                WindowsThemeManager.ShowThemeAwareMessageBox(mainForm, string.Format(Resources.Error_Occurred, ex.Message),
                     Resources.Title_MergeGifError, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 SetStatusText(mainForm, Resources.Status_Error);
             }

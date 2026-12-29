@@ -162,7 +162,7 @@ namespace GifProcessorApp
             {
                 SetStatusText(mainForm, SteamGifCropper.Properties.Resources.Status_Error);
                 WindowsThemeManager.ShowThemeAwareMessageBox(mainForm,
-                    $"Error: {ex.Message}",
+                    string.Format(SteamGifCropper.Properties.Resources.Error_Occurred, ex.Message),
                     SteamGifCropper.Properties.Resources.Title_Error,
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }

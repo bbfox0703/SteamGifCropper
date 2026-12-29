@@ -78,6 +78,26 @@ public class FfmpegEngineTests
         Assert.False(File.Exists(output));
     }
 
+    // The clip lasts 3 s because of its sound, but the picture ends after 1 s.
+    [Fact]
+    public void ConvertMp4ToGif_SegmentWithSoundOnly_IsReportedAndKeepsTheExistingFile()
+    {
+        using var dir = new TempDir();
+        string input = dir.File("in.mp4"), output = dir.File("out.gif");
+        Assert.True(TryRun("ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=size=64x48:rate=20:duration=1",
+            "-f", "lavfi", "-i", "sine=duration=3", "-pix_fmt", "yuv420p", input));
+        File.WriteAllText(output, "existing file");
+        UiTestHost.Run(async ui =>
+        {
+            await GifProcessor.ConvertMp4ToGif(ui.Form, input, output, TimeSpan.FromSeconds(2), TimeSpan.Zero);
+            var message = Assert.Single(ui.Messages);
+            Assert.Equal((MessageBoxIcon.Error, Properties.Resources.Mp4ToGif_Error_NoPictures), (message.Icon, message.Text));
+            Assert.True(ui.Form.Enabled);
+        });
+        Assert.Equal("existing file", File.ReadAllText(output));
+        Assert.Equal(2, Directory.GetFiles(dir.Path).Length);
+    }
+
     [Fact]
     public void ConvertMp4ToGif_BrokenVideo_ReportsCorruptedInputAndSavesFfmpegsOutput()
     {

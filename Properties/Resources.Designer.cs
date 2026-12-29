@@ -385,6 +385,60 @@ namespace SteamGifCropper.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to gifsicle failed (exit code {0}): {1}.
+        /// </summary>
+        internal static string Error_GifsicleFailed {
+            get {
+                return ResourceManager.GetString("Error_GifsicleFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to gifsicle found no pictures in the GIF..
+        /// </summary>
+        internal static string Error_GifsicleNoPictures {
+            get {
+                return ResourceManager.GetString("Error_GifsicleNoPictures", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} did not finish within {1} seconds..
+        /// </summary>
+        internal static string Error_ProcessTimeout {
+            get {
+                return ResourceManager.GetString("Error_ProcessTimeout", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to GIF concatenation completed successfully!\nSaved as: {0}.
+        /// </summary>
+        internal static string Message_ConcatenateComplete {
+            get {
+                return ResourceManager.GetString("Message_ConcatenateComplete", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The selected time range contains no video. The sound of this file lasts longer than its picture; choose an earlier start time..
+        /// </summary>
+        internal static string Mp4ToGif_Error_NoPictures {
+            get {
+                return ResourceManager.GetString("Mp4ToGif_Error_NoPictures", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Not found.
+        /// </summary>
+        internal static string Mp4ToGif_FFmpegPathNotFound {
+            get {
+                return ResourceManager.GetString("Mp4ToGif_FFmpegPathNotFound", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to GIF processing and splitting completed successfully!.
         /// </summary>
         internal static string Message_ProcessingComplete {

@@ -140,7 +140,7 @@ public class GifsicleWrapperTests
     public async Task OptimizeGifInMemory_InvalidData_ReportsGifsiclesMessage()
     {
         var ex = await Assert.ThrowsAsync<Exception>(() => GifsicleWrapper.OptimizeGifInMemory(new byte[2_000_000]));
-        Assert.Contains("Gifsicle failed", ex.Message);
+        Assert.Contains("exit code", ex.Message);
     }
 
     [Fact]

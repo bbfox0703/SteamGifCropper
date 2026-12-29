@@ -1543,4 +1543,23 @@ FFmpeg 出力（切り捨て）:
   <data name="FlipDir_Right" xml:space="preserve">
     <value>右</value>
   </data>
+  <data name="Error_GifsicleFailed" xml:space="preserve">
+    <value>gifsicle の実行に失敗しました（終了コード {0}）：{1}</value>
+  </data>
+  <data name="Error_GifsicleNoPictures" xml:space="preserve">
+    <value>gifsicle が GIF 内に画像を見つけられませんでした。</value>
+  </data>
+  <data name="Error_ProcessTimeout" xml:space="preserve">
+    <value>{0} は {1} 秒以内に完了しませんでした。</value>
+  </data>
+  <data name="Message_ConcatenateComplete" xml:space="preserve">
+    <value>GIF の連結が正常に完了しました！
+保存名: {0}</value>
+  </data>
+  <data name="Mp4ToGif_Error_NoPictures" xml:space="preserve">
+    <value>選択した時間範囲に映像がありません。このファイルは音声が映像より長いため、開始時間を早めてください。</value>
+  </data>
+  <data name="Mp4ToGif_FFmpegPathNotFound" xml:space="preserve">
+    <value>見つかりません</value>
+  </data>
 </root>

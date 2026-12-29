@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using GifProcessorApp;
@@ -88,30 +86,13 @@ internal static class UiDriver
         Assert.True(used, $"{button} did not open a dialog");
     }
 
-    /// <summary>
-    /// Clicks a button and returns the text of the system message box it brings up (dismissing it), or
-    /// null if there is none. For the dialogs that use MessageBox directly.
-    /// </summary>
-    public static string? ClickAndReadBox(Form form, string button)
+    /// <summary>Clicks a button and returns the text of the message box it brings up, or null if there is none.</summary>
+    public static string? ClickAndReadBox(UiTestHost.Session ui, Form form, string button)
     {
-        string? text = null;
-        ClickAndMeanwhile(form, button, () =>
-        {
-            bool found = false;
-            EnumThreadWindows(GetCurrentThreadId(), (window, _) =>
-            {
-                if (ClassOf(window) != "#32770") return true;
-                found = true;
-                EnumChildWindows(window, (child, _) =>
-                {
-                    if (ClassOf(child) == "Static" && TextOf(child).Length > 0) text = TextOf(child);
-                    return true;
-                }, IntPtr.Zero);
-                PostMessage(window, 0x0010 /* WM_CLOSE */, IntPtr.Zero, IntPtr.Zero);
-                return false;
-            }, IntPtr.Zero);
-            return found;
-        });
+        ui.Messages.Clear();
+        Click(form, button);
+        string? text = ui.Messages.SingleOrDefault()?.Text;
+        ui.Messages.Clear();
         return text;
     }
 
@@ -128,27 +109,4 @@ internal static class UiDriver
         poll.Start();
         Click(form, button);
     }
-
-    private static string ClassOf(IntPtr window)
-    {
-        var name = new StringBuilder(64);
-        GetClassName(window, name, name.Capacity);
-        return name.ToString();
-    }
-
-    private static string TextOf(IntPtr window)
-    {
-        var text = new StringBuilder(1024);
-        GetWindowText(window, text, text.Capacity);
-        return text.ToString();
-    }
-
-    private delegate bool WindowCallback(IntPtr window, IntPtr param);
-
-    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
-    [DllImport("user32.dll")] private static extern bool EnumThreadWindows(uint thread, WindowCallback callback, IntPtr param);
-    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, WindowCallback callback, IntPtr param);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int max);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int max);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 }

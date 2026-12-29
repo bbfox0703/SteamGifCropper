@@ -141,6 +141,35 @@ public class OperationFeedbackTests
         Assert.Equal("in use".Length, viewer.Length);
     }
 
+    // Details from ImageMagick stay English, but the sentence around them must not.
+    [Theory]
+    [MemberData(nameof(All))]
+    public void MessagesFollowTheLanguage(string operation)
+    {
+        using var dir = new TempDir();
+        var (a, b) = CreateSources(dir);
+        UiTestHost.Run(async ui =>
+        {
+            Program.InitializeLocalization("zh-TW");
+            try
+            {
+                await Operations[operation](ui.Form, a, b, dir.File("out.gif"));
+                File.WriteAllBytes(a, File.ReadAllBytes(a)[..20]); // now the same operation fails
+                await Operations[operation](ui.Form, a, b, dir.File("out.gif"));
+            }
+            finally
+            {
+                Program.InitializeLocalization("en");
+            }
+            Assert.Equal(new[] { MessageBoxIcon.Information, MessageBoxIcon.Error }, ui.Messages.Select(m => m.Icon));
+            Assert.All(ui.Messages, m =>
+            {
+                Assert.Matches(@"[\u4e00-\u9fff]", m.Caption);
+                Assert.Matches(@"^[^:：\n]*[\u4e00-\u9fff]", m.Text);
+            });
+        });
+    }
+
     [Fact]
     public void Merge_CreatesTheMissingOutputFolder()
     {

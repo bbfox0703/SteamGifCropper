@@ -121,7 +121,7 @@ namespace GifProcessorApp
             }
             catch (Exception ex)
             {
-                throw new InvalidOperationException($"Failed to restore tail byte for {filePath}: {ex.Message}", ex);
+                throw new InvalidOperationException(string.Format(Resources.Error_ProcessingFile, filePath, ex.Message), ex);
             }
         }
 
