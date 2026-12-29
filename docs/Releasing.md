@@ -12,7 +12,7 @@
    Nothing is published when a test fails.
 5. The workflow fills the notes with the raw commit list. Replace that text with the prepared notes.
 6. Check the release: the zip is attached, its size is close to the previous one, and it holds `SteamGifCropper.exe`
-   and `tools/gifsicle/`.
+   and `gifsicle.exe` in the top folder.
 
 `publish.cmd` is for local builds only: it needs an installed .NET runtime, the release zip does not.
 
