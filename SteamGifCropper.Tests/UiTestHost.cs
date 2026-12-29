@@ -43,6 +43,15 @@ internal static class UiTestHost
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(120);
 
+    // The same text settings as Program.Main; they must be made before the first control exists.
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void UseTheAppsTextSettings()
+    {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        Application.SetDefaultFont(System.Drawing.SystemFonts.MessageBoxFont!);
+    }
+
     public static void Run(Func<Session, Task> body)
     {
         Exception? failure = null;
